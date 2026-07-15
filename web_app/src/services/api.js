@@ -1,0 +1,82 @@
+const API_URL = "http://192.168.1.10:8000";
+
+const getHeaders = () => {
+  const token = localStorage.getItem("token");
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { "Authorization": `Bearer ${token}` } : {})
+  };
+};
+
+export const api = {
+  async login(username, password) {
+    const formData = new URLSearchParams();
+    formData.append("username", username);
+    formData.append("password", password);
+
+    const res = await fetch(`${API_URL}/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: formData
+    });
+    if (!res.ok) throw new Error("Login failed");
+    const data = await res.json();
+    localStorage.setItem("token", data.access_token);
+    return data;
+  },
+
+  async signup(username, email, password) {
+    const res = await fetch(`${API_URL}/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, email, password })
+    });
+    if (!res.ok) throw new Error("Signup failed");
+    return await this.login(username, password);
+  },
+
+  logout() {
+    localStorage.removeItem("token");
+    window.location.href = "/";
+  },
+
+  async fetchProducts() {
+    const res = await fetch(`${API_URL}/products/`, { headers: getHeaders() });
+    if (!res.ok) {
+      if (res.status === 401) this.logout();
+      return [];
+    }
+    return await res.json();
+  },
+
+  async trackProduct(data) {
+    const res = await fetch(`${API_URL}/products/`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+
+  async fetchCodes() {
+    const res = await fetch(`${API_URL}/discount_codes/`, { headers: getHeaders() });
+    if (!res.ok) return [];
+    return await res.json();
+  },
+
+  async saveCode(data) {
+    const res = await fetch(`${API_URL}/discount_codes/`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+
+  async deleteCode(id) {
+    await fetch(`${API_URL}/discount_codes/${id}`, { 
+      method: "DELETE",
+      headers: getHeaders()
+    });
+  }
+};
