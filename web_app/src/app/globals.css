@@ -1,25 +1,25 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
 
 :root {
-  /* Premium Light Pastel Color Palette */
-  --bg-color: #faf6f9;        /* Ultra soft pastel grey-pink background */
+  /* Premium Soft Pastel & Luxury Theme */
+  --bg-color: #faf5f8;        /* Softest cream blush */
   --surface: #ffffff;          /* Pure white panels */
-  --border-color: #f5ebf2;     /* Subtle light pink/purple borders */
-  --text-main: #3d2f3d;        /* Dark prune/violet professional text */
-  --text-muted: #8c7e8c;       /* Muted prune/grey for summaries */
+  --border-color: #f7eef5;     /* Whisper pink border */
+  --text-main: #4a3e47;        /* Balanced deep taupe/rose text */
+  --text-muted: #9c8c98;       /* Lavender-grey */
   
-  --accent: #d848b6;           /* Pastel pink primary */
-  --accent-purple: #9d4edd;    /* Pastel purple secondary */
-  --accent-gradient: linear-gradient(135deg, #e07a5f 0%, #d848b6 50%, #9d4edd 100%);
-  --accent-hover: #b62d94;
-  --danger: #e63946;
+  --accent: #e599d1;           /* Very soft pastel pink */
+  --accent-purple: #c39bd3;    /* Very soft pastel lilac */
+  --accent-gradient: linear-gradient(135deg, #f2c6de 0%, #d2b4de 100%); /* Soft cloud pastel pink-to-lilac */
+  --accent-hover: #d285bd;
+  --danger: #e5989b;           /* Muted dusty rose */
   
-  --shadow-sm: 0 2px 8px rgba(216, 72, 182, 0.04);
-  --shadow-md: 0 8px 24px rgba(216, 72, 182, 0.08);
-  --shadow-lg: 0 16px 40px rgba(157, 78, 221, 0.12);
+  --shadow-sm: 0 2px 10px rgba(229, 153, 209, 0.05);
+  --shadow-md: 0 8px 24px rgba(229, 153, 209, 0.1);
+  --shadow-lg: 0 16px 36px rgba(195, 155, 211, 0.12);
   
   --sidebar-width: 270px;
-  --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  --transition: all 0.35s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 * {
@@ -67,7 +67,7 @@ body {
 .sidebar-logo {
   font-size: 1.65rem;
   font-weight: 800;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-purple) 100%);
+  background: var(--accent-gradient);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   letter-spacing: -0.5px;
@@ -86,14 +86,14 @@ body {
 }
 
 .nav-link:hover {
-  background: #fbf5fb;
+  background: #fdfafc;
   color: var(--accent);
 }
 
 .nav-link.active {
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-purple) 100%);
+  background: var(--accent-gradient);
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(216, 72, 182, 0.15);
+  box-shadow: 0 4px 12px rgba(229, 153, 209, 0.2);
 }
 
 .sidebar-toggle {
@@ -134,7 +134,7 @@ body {
   margin-top: 1rem;
   margin-bottom: 2rem;
   color: var(--text-main);
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-purple) 100%);
+  background: var(--accent-gradient);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   display: inline-block;
@@ -148,7 +148,7 @@ body {
   width: 100%;
   min-height: 100vh;
   padding: 1.5rem;
-  background: linear-gradient(135deg, #fdf6fb 0%, #f7eef7 100%);
+  background: linear-gradient(135deg, #fefbfc 0%, #f7f0f5 100%);
 }
 
 .auth-card {
@@ -214,11 +214,11 @@ input {
 input:focus {
   border-color: var(--accent);
   background: var(--surface);
-  box-shadow: 0 0 0 4px rgba(216, 72, 182, 0.1);
+  box-shadow: 0 0 0 4px rgba(229, 153, 209, 0.15);
 }
 
 button {
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-purple) 100%);
+  background: var(--accent-gradient);
   color: white;
   border: none;
   padding: 0.9rem 1.75rem;
@@ -228,12 +228,12 @@ button {
   cursor: pointer;
   transition: var(--transition);
   width: 100%;
-  box-shadow: 0 4px 12px rgba(216, 72, 182, 0.15);
+  box-shadow: 0 4px 12px rgba(229, 153, 209, 0.15);
 }
 
 button:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(216, 72, 182, 0.25);
+  box-shadow: 0 6px 16px rgba(229, 153, 209, 0.25);
 }
 
 button:active {
@@ -248,16 +248,16 @@ button:disabled {
 }
 
 button.danger {
-  background: #fff0f5;
+  background: #fdf5f6;
   color: var(--danger);
-  border: 1px solid #ffe3ec;
+  border: 1px solid #f9e2e4;
   width: auto;
   padding: 0.6rem 1.25rem;
   font-size: 0.9rem;
   box-shadow: none;
 }
 button.danger:hover {
-  background: #ffe3ec;
+  background: #f9e2e4;
   transform: translateY(-1px);
 }
 
@@ -269,7 +269,7 @@ button.secondary {
   box-shadow: none;
 }
 button.secondary:hover {
-  background: #fbf5fb;
+  background: #fdfafc;
   border-color: var(--accent);
 }
 
@@ -287,7 +287,7 @@ button.secondary:hover {
 
 .item-card:hover {
   transform: translateY(-2px);
-  border-color: #f2d6eb;
+  border-color: #f5daeb;
   box-shadow: var(--shadow-md);
 }
 
@@ -320,11 +320,11 @@ button.secondary:hover {
 .price-tag {
   font-size: 1.65rem;
   font-weight: 800;
-  background: #fdf5fb;
-  color: var(--accent);
+  background: #fef5fa;
+  color: var(--accent-purple);
   padding: 0.5rem 1rem;
   border-radius: 12px;
-  border: 1px solid var(--border-color);
+  border: 1px solid #faeaf5;
 }
 
 .empty-state {
