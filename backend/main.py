@@ -47,14 +47,18 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
 
 
 @app.post("/forgot-password")
-def forgot_password(request_data: schemas.PasswordResetRequest, db: Session = Depends(get_db)):
+def forgot_password(
+    request_data: schemas.PasswordResetRequest, 
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db)
+):
     repo = UserRepository(db)
     user = repo.get_user_by_email(request_data.email)
     if user:
         from auth import create_password_reset_token
         from email_service import email_service
         token = create_password_reset_token(user.email)
-        email_service.send_password_reset_email(user.email, token)
+        background_tasks.add_task(email_service.send_password_reset_email, user.email, token)
     # Always return a generic success message to prevent user enumeration
     return {"message": "If this email is registered, a password reset link has been sent."}
 
