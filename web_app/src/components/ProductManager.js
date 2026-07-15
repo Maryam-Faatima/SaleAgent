@@ -3,10 +3,6 @@ import { api } from "../services/api";
 
 export default function ProductManager() {
   const [products, setProducts] = useState([]);
-  const [url, setUrl] = useState("");
-  const [title, setTitle] = useState("");
-  const [targetPrice, setTargetPrice] = useState("");
-  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     loadProducts();
@@ -21,89 +17,43 @@ export default function ProductManager() {
     }
   };
 
-  const handleAddProduct = async (e) => {
-    e.preventDefault();
-    if (!url || !title) return;
-    setLoading(true);
-    try {
-      await api.trackProduct({
-        url,
-        title,
-        target_price: targetPrice ? parseFloat(targetPrice) : null
-      });
-      setUrl("");
-      setTitle("");
-      setTargetPrice("");
-      loadProducts();
-    } catch (e) {
-      console.error(e);
-    }
-    setLoading(false);
-  };
-
   return (
     <div>
-      <div className="glass-panel" style={{ marginBottom: "2rem" }}>
-        <h2>Track New Product</h2>
-        <form onSubmit={handleAddProduct}>
-          <div className="input-group">
-            <input 
-              type="url" 
-              placeholder="Paste URL here..." 
-              value={url} 
-              onChange={(e) => setUrl(e.target.value)} 
-              required 
-            />
-          </div>
-          <div className="input-group">
-            <input 
-              type="text" 
-              placeholder="Product Title (e.g. AirPods Pro)" 
-              value={title} 
-              onChange={(e) => setTitle(e.target.value)} 
-              required 
-            />
-          </div>
-          <div className="input-group">
-            <input 
-              type="number" 
-              placeholder="Target Price (Optional)" 
-              value={targetPrice} 
-              onChange={(e) => setTargetPrice(e.target.value)} 
-            />
-          </div>
-          <button type="submit" disabled={loading}>
-            {loading ? "Tracking & Scraping..." : "Track Product"}
-          </button>
-        </form>
-      </div>
-
-      <div className="glass-panel">
-        <h2>Your Tracked Products</h2>
+      <div className="panel">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
+          <h2>Your Tracked Products</h2>
+        </div>
+        
         {products.length === 0 ? (
           <p className="empty-state">No products tracked yet.</p>
         ) : (
-          products.map((p) => {
-            const priceDropped = p.current_price < p.initial_price;
-            const priceUp = p.current_price > p.initial_price;
-            let priceColor = "#10b981"; // green
-            if (priceUp) priceColor = "#ef4444"; // red
-            if (p.current_price === p.initial_price || !p.initial_price) priceColor = "#f8fafc"; // white
+          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            {products.map((p) => {
+              const priceDropped = p.current_price < p.initial_price;
+              const priceUp = p.current_price > p.initial_price;
+              let priceColor = "var(--accent)"; // fallback
+              if (priceUp) priceColor = "var(--danger)";
+              if (priceDropped) priceColor = "#10b981"; // green
 
-            return (
-              <div className="item-card" key={p.id}>
-                <div className="item-details">
-                  <h3>{p.title}</h3>
-                  <p>Starting Price: ${p.initial_price || "..."}</p>
-                  {p.target_price && <p>Target Price: ${p.target_price}</p>}
-                  <a href={p.url} target="_blank" rel="noreferrer" style={{color: "var(--accent)", fontSize: "0.85rem"}}>View Link</a>
+              return (
+                <div className="item-card" key={p.id}>
+                  <div className="item-details">
+                    <h3>{p.title}</h3>
+                    <div style={{ display: "flex", gap: "1.5rem", marginTop: "0.5rem", flexWrap: "wrap" }}>
+                      <p style={{ margin: 0 }}>Starting: <strong>${p.initial_price || "..."}</strong></p>
+                      {p.target_price && <p style={{ margin: 0 }}>Target: <strong>${p.target_price}</strong></p>}
+                    </div>
+                    <a href={p.url} target="_blank" rel="noreferrer" className="text-link" style={{ display: "inline-block", marginTop: "0.75rem" }}>
+                      Open Product Link →
+                    </a>
+                  </div>
+                  <div className="price-tag" style={{ color: priceColor }}>
+                    ${p.current_price || "..."}
+                  </div>
                 </div>
-                <div className="price-tag" style={{ color: priceColor }}>
-                  ${p.current_price || "..."}
-                </div>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </div>
     </div>
