@@ -1,4 +1,4 @@
-const API_URL = "http://192.168.1.10:8000";
+const API_URL = "https://saleagent-0fnd.onrender.com";
 
 const getHeaders = () => {
   const token = localStorage.getItem("token");
