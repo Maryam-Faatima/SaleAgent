@@ -46,6 +46,35 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     return {"access_token": access_token, "token_type": "bearer"}
 
 
+@app.post("/forgot-password")
+def forgot_password(request_data: schemas.PasswordResetRequest, db: Session = Depends(get_db)):
+    repo = UserRepository(db)
+    user = repo.get_user_by_email(request_data.email)
+    if user:
+        from auth import create_password_reset_token
+        from email_service import email_service
+        token = create_password_reset_token(user.email)
+        email_service.send_password_reset_email(user.email, token)
+    # Always return a generic success message to prevent user enumeration
+    return {"message": "If this email is registered, a password reset link has been sent."}
+
+
+@app.post("/reset-password")
+def reset_password(request_data: schemas.PasswordResetConfirm, db: Session = Depends(get_db)):
+    from auth import verify_password_reset_token
+    email = verify_password_reset_token(request_data.token)
+    if not email:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+    
+    repo = UserRepository(db)
+    user = repo.get_user_by_email(email)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    repo.update_password(user.id, request_data.new_password)
+    return {"message": "Password successfully updated"}
+
+
 @app.post("/products/", response_model=schemas.Product)
 async def track_product(
     product: schemas.ProductCreate, 

@@ -100,6 +100,65 @@ class EmailService:
             print(f"[EmailService] Failed to send email: {e}")
             return False
 
+    def send_password_reset_email(self, recipient_email: str, reset_token: str) -> bool:
+        """Send a password reset email containing a link with the secure token."""
+        try:
+            # Note: Production reset link uses the Vercel app link. In local development or during deployment,
+            # we build a query parameter. Adjust front-end link domain as needed.
+            reset_link = f"http://localhost:3000/?reset_token={reset_token}"
+            
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = "🔒 Reset your SaleAgent Password"
+            msg["From"] = f"SaleAgent <{self.sender}>"
+            msg["To"] = recipient_email
+
+            html_body = f"""
+            <html>
+            <body style="margin:0;padding:0;background:#fbf8fd;font-family:Outfit,sans-serif;">
+              <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:16px;
+                          box-shadow:0 10px 30px rgba(139,92,246,0.1);overflow:hidden;border:1px solid #f3e8ff;">
+                <div style="background:linear-gradient(135deg,#d946ef,#8b5cf6);padding:32px 40px;text-align:center;">
+                  <h1 style="margin:0;color:#fff;font-size:24px;font-weight:800;">
+                    Reset Your Password
+                  </h1>
+                </div>
+                <div style="padding:32px 40px;text-align:center;">
+                  <p style="margin:0 0 24px;font-size:16px;color:#3b2e53;line-height:1.6;">
+                    We received a request to reset your password for your SaleAgent account. 
+                    Click the button below to choose a new password. This link will expire in 1 hour.
+                  </p>
+                  <a href="{reset_link}"
+                     style="display:inline-block;background:linear-gradient(135deg,#d946ef,#8b5cf6);
+                            color:#fff;text-decoration:none;text-align:center;padding:14px 30px;
+                            border-radius:12px;font-weight:700;font-size:16px;box-shadow:0 4px 12px rgba(168,85,247,0.2);">
+                    Reset Password
+                  </a>
+                  <p style="margin:24px 0 0;font-size:13px;color:#8b7fa4;">
+                    If you didn't request a password reset, you can safely ignore this email.
+                  </p>
+                </div>
+                <div style="padding:16px 40px;border-top:1px solid #f3e8ff;text-align:center;background:#faf8fc;">
+                  <p style="margin:0;font-size:12px;color:#8b7fa4;">
+                    Sent by SaleAgent
+                  </p>
+                </div>
+              </div>
+            </body>
+            </html>
+            """
+            msg.attach(MIMEText(html_body, "html"))
+
+            with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+                server.login(self.sender, self.password)
+                server.sendmail(self.sender, recipient_email, msg.as_string())
+
+            print(f"[EmailService] Password reset sent to {recipient_email}")
+            return True
+
+        except Exception as e:
+            print(f"[EmailService] Failed to send password reset email: {e}")
+            return False
+
 
 # Singleton instance — import this everywhere
 email_service = EmailService()

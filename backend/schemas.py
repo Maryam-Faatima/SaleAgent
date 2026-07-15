@@ -50,3 +50,10 @@ class DiscountCode(DiscountCodeBase):
 
     class Config:
         from_attributes = True
+
+class PasswordResetRequest(BaseModel):
+    email: str
+
+class PasswordResetConfirm(BaseModel):
+    token: str
+    new_password: str

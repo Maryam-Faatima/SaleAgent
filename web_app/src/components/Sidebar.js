@@ -2,13 +2,32 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api } from "../services/api";
 
-export default function Sidebar({ isOpen = true }) {
+export default function Sidebar({ isOpen = true, onToggle }) {
   const pathname = usePathname();
   const sidebarClass = isOpen ? "sidebar" : "sidebar closed";
 
   return (
     <aside className={sidebarClass}>
-      <div className="sidebar-logo">SaleAgent</div>
+      <div className="sidebar-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "3rem" }}>
+        <div className="sidebar-logo" style={{ margin: 0, textAlign: "left" }}>SaleAgent</div>
+        <button 
+          className="close-sidebar-btn" 
+          onClick={onToggle}
+          style={{
+            background: "none",
+            border: "none",
+            fontSize: "1.5rem",
+            color: "var(--text-muted)",
+            cursor: "pointer",
+            width: "auto",
+            padding: "0 0.5rem",
+            boxShadow: "none"
+          }}
+          aria-label="Close sidebar"
+        >
+          ✕
+        </button>
+      </div>
       <nav style={{ flex: 1, display: "flex", flexDirection: "column" }}>
         <Link href="/dashboard" className={`nav-link ${pathname === '/dashboard' ? 'active' : ''}`}>
           Overview

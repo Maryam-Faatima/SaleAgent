@@ -61,3 +61,22 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     if user is None:
         raise credentials_exception
     return user
+
+
+def create_password_reset_token(email: str) -> str:
+    """Generate a temporary 1-hour JWT token for password reset."""
+    expire = datetime.utcnow() + timedelta(hours=1)
+    to_encode = {"sub": email, "exp": expire, "action": "password_reset"}
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def verify_password_reset_token(token: str) -> str:
+    """Verify reset token and extract user email. Returns None if invalid."""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        if payload.get("action") != "password_reset":
+            return None
+        email: str = payload.get("sub")
+        return email
+    except jwt.PyJWTError:
+        return None

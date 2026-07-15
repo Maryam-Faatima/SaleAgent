@@ -12,6 +12,17 @@ class UserRepository:
     def get_user_by_username(self, username: str) -> Optional[models.User]:
         return self.db.query(models.User).filter(models.User.username == username).first()
 
+    def get_user_by_email(self, email: str) -> Optional[models.User]:
+        return self.db.query(models.User).filter(models.User.email == email).first()
+
+    def update_password(self, user_id: int, new_password: str) -> bool:
+        user = self.db.query(models.User).filter(models.User.id == user_id).first()
+        if not user:
+            return False
+        user.hashed_password = get_password_hash(new_password)
+        self.db.commit()
+        return True
+
     def create_user(self, user: schemas.UserCreate) -> models.User:
         hashed_password = get_password_hash(user.password)
         db_user = models.User(

@@ -78,5 +78,28 @@ export const api = {
       method: "DELETE",
       headers: getHeaders()
     });
+  },
+
+  async forgotPassword(email) {
+    const res = await fetch(`${API_URL}/forgot-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email })
+    });
+    if (!res.ok) throw new Error("Forgot password request failed");
+    return res.json();
+  },
+
+  async resetPassword(token, newPassword) {
+    const res = await fetch(`${API_URL}/reset-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, new_password: newPassword })
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "Reset password failed");
+    }
+    return res.json();
   }
 };

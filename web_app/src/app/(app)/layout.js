@@ -38,15 +38,18 @@ export default function AppLayout({ children }) {
 
   return (
     <div className="app-container">
-      <button className="sidebar-toggle" onClick={toggleSidebar} aria-label="Toggle navigation">
-        ☰
-      </button>
-      <Sidebar isOpen={sidebarOpen} />
+      {/* Dynamic top bar toggle for mobile when sidebar is closed */}
+      {!sidebarOpen && (
+        <button className="sidebar-toggle" onClick={toggleSidebar} aria-label="Open navigation">
+          ☰
+        </button>
+      )}
+      <Sidebar isOpen={sidebarOpen} onToggle={toggleSidebar} />
       <main 
         className="main-content" 
         style={{ 
-          paddingLeft: sidebarOpen ? "calc(var(--sidebar-width) + 2rem)" : "2rem",
-          paddingRight: "2rem"
+          paddingLeft: sidebarOpen ? "calc(var(--sidebar-width) + 3rem)" : "3rem",
+          paddingRight: "3rem"
         }}
       >
         {children}

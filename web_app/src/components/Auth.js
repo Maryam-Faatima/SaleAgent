@@ -1,28 +1,54 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { api } from "../services/api";
 
 export default function Auth({ onLogin }) {
-  const [isLogin, setIsLogin] = useState(true);
+  const [view, setView] = useState("login"); // 'login' | 'signup' | 'forgot' | 'reset'
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [resetToken, setResetToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [infoMessage, setInfoMessage] = useState("");
+
+  useEffect(() => {
+    // Check if we have a reset token in the URL params
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get("reset_token");
+      if (token) {
+        setResetToken(token);
+        setView("reset");
+      }
+    }
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setInfoMessage("");
     setLoading(true);
     
     try {
-      if (isLogin) {
+      if (view === "login") {
         await api.login(username, password);
-      } else {
+        onLogin();
+      } else if (view === "signup") {
         await api.signup(username, email, password);
+        onLogin();
+      } else if (view === "forgot") {
+        await api.forgotPassword(email);
+        setInfoMessage("Reset link has been sent to your email!");
+      } else if (view === "reset") {
+        await api.resetPassword(resetToken, password);
+        setInfoMessage("Password successfully updated. You can now login!");
+        setTimeout(() => {
+          setView("login");
+          setPassword("");
+        }, 2000);
       }
-      onLogin(); // Trigger parent re-render or redirect
     } catch (err) {
-      setError("Invalid credentials or username already taken.");
+      setError(err.message || "An error occurred. Please try again.");
     }
     
     setLoading(false);
@@ -33,22 +59,29 @@ export default function Auth({ onLogin }) {
       <div className="auth-card">
         <h1 style={{ color: "var(--accent)", marginBottom: "0.5rem" }}>SaleAgent</h1>
         <p style={{ color: "var(--text-muted)", marginBottom: "2rem" }}>
-          {isLogin ? "Welcome back. Log in to track your prices." : "Create an account to start tracking."}
+          {view === "login" && "Welcome back. Log in to track your prices."}
+          {view === "signup" && "Create an account to start tracking."}
+          {view === "forgot" && "Enter your email to request a reset link."}
+          {view === "reset" && "Create a new strong password."}
         </p>
 
         {error && <p style={{ color: "var(--danger)", fontSize: "0.9rem", marginBottom: "1rem" }}>{error}</p>}
+        {infoMessage && <p style={{ color: "#10b981", fontSize: "0.9rem", marginBottom: "1rem" }}>{infoMessage}</p>}
 
         <form onSubmit={handleSubmit}>
-          <div className="input-group">
-            <label>Username</label>
-            <input 
-              type="text" 
-              required 
-              value={username} 
-              onChange={(e) => setUsername(e.target.value)} 
-            />
-          </div>
-          {!isLogin && (
+          {(view === "login" || view === "signup") && (
+            <div className="input-group">
+              <label>Username</label>
+              <input 
+                type="text" 
+                required 
+                value={username} 
+                onChange={(e) => setUsername(e.target.value)} 
+              />
+            </div>
+          )}
+
+          {(view === "signup" || view === "forgot") && (
             <div className="input-group">
               <label>Email</label>
               <input 
@@ -60,26 +93,57 @@ export default function Auth({ onLogin }) {
               />
             </div>
           )}
-          <div className="input-group">
-            <label>Password</label>
-            <input 
-              type="password" 
-              required 
-              value={password} 
-              onChange={(e) => setPassword(e.target.value)} 
-            />
-          </div>
+
+          {(view === "login" || view === "signup" || view === "reset") && (
+            <div className="input-group">
+              <label>{view === "reset" ? "New Password" : "Password"}</label>
+              <input 
+                type="password" 
+                required 
+                value={password} 
+                onChange={(e) => setPassword(e.target.value)} 
+              />
+            </div>
+          )}
+
           <button type="submit" disabled={loading} style={{ marginTop: "1rem" }}>
-            {loading ? "Processing..." : (isLogin ? "Sign In" : "Sign Up")}
+            {loading ? "Processing..." : (
+              view === "login" ? "Sign In" : 
+              view === "signup" ? "Sign Up" : 
+              view === "forgot" ? "Send Reset Link" : 
+              "Update Password"
+            )}
           </button>
         </form>
 
-        <button 
-          className="secondary" 
-          onClick={() => setIsLogin(!isLogin)}
-        >
-          {isLogin ? "Need an account? Sign Up" : "Already have an account? Sign In"}
-        </button>
+        <div style={{ marginTop: "1.5rem", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+          {view === "login" && (
+            <>
+              <button className="secondary" onClick={() => setView("signup")}>
+                Need an account? Sign Up
+              </button>
+              <span 
+                className="text-link" 
+                style={{ cursor: "pointer", fontSize: "0.85rem" }} 
+                onClick={() => setView("forgot")}
+              >
+                Forgot your password?
+              </span>
+            </>
+          )}
+
+          {view === "signup" && (
+            <button className="secondary" onClick={() => setView("login")}>
+              Already have an account? Sign In
+            </button>
+          )}
+
+          {(view === "forgot" || view === "reset") && (
+            <button className="secondary" onClick={() => { setView("login"); setError(""); setInfoMessage(""); }}>
+              Back to Sign In
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
