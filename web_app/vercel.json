@@ -1,3 +1,3 @@
-# Vercel Configuration
-# Ensure npm is used instead of pnpm to avoid supply chain policy/lockfile conflicts
-installCommand: "npm install"
+{
+  "installCommand": "npm install"
+}
