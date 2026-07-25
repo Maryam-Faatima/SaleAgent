@@ -6,7 +6,7 @@ from typing import List
 
 import models, schemas, database
 from database import engine, get_db
-from repositories import UserRepository, ProductRepository, DiscountCodeRepository
+from repositories import UserRepository, ProductRepository, DiscountCodeRepository, DeviceTokenRepository, NotificationRepository
 from scheduler import start_scheduler
 from contextlib import asynccontextmanager
 from auth import verify_password, create_access_token, get_current_user
@@ -117,3 +117,22 @@ def delete_discount_code(
     if not repo.delete(code_id, current_user.id):
         raise HTTPException(status_code=404, detail="Code not found")
     return {"ok": True}
+
+
+@app.post("/push-tokens/", response_model=schemas.PushTokenResponse)
+def register_push_token(
+    payload: schemas.PushTokenCreate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    repo = DeviceTokenRepository(db)
+    return repo.register(current_user.id, payload.token, payload.platform)
+
+
+@app.get("/notifications/", response_model=List[schemas.Notification])
+def get_notifications(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    repo = NotificationRepository(db)
+    return repo.get_for_user(current_user.id)

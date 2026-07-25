@@ -82,3 +82,47 @@ class DiscountCodeRepository:
         self.db.delete(db_code)
         self.db.commit()
         return True
+
+
+class DeviceTokenRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def register(self, user_id: int, token: str, platform: Optional[str] = None) -> models.DeviceToken:
+        existing = self.db.query(models.DeviceToken).filter(models.DeviceToken.token == token).first()
+        if existing:
+            existing.user_id = user_id
+            existing.platform = platform
+            device_token = existing
+        else:
+            device_token = models.DeviceToken(token=token, platform=platform, user_id=user_id)
+            self.db.add(device_token)
+
+        self.db.commit()
+        self.db.refresh(device_token)
+        return device_token
+
+    def get_tokens_for_user(self, user_id: int) -> List[str]:
+        tokens = self.db.query(models.DeviceToken.token).filter(models.DeviceToken.user_id == user_id).all()
+        return [token for (token,) in tokens]
+
+
+class NotificationRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def create(self, user_id: int, title: str, body: str) -> models.Notification:
+        notification = models.Notification(user_id=user_id, title=title, body=body)
+        self.db.add(notification)
+        self.db.commit()
+        self.db.refresh(notification)
+        return notification
+
+    def get_for_user(self, user_id: int, limit: int = 50) -> List[models.Notification]:
+        return (
+            self.db.query(models.Notification)
+            .filter(models.Notification.user_id == user_id)
+            .order_by(models.Notification.created_at.desc())
+            .limit(limit)
+            .all()
+        )

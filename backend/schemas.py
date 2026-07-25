@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from typing import List, Optional
+from datetime import datetime
 
 class ProductBase(BaseModel):
     url: str
@@ -13,7 +14,6 @@ class Product(ProductBase):
     id: int
     initial_price: Optional[float] = None
     current_price: Optional[float] = None
-    is_active: bool
     is_active: bool
     user_id: int
 
@@ -57,3 +57,26 @@ class PasswordResetRequest(BaseModel):
 class PasswordResetConfirm(BaseModel):
     token: str
     new_password: str
+
+
+class PushTokenCreate(BaseModel):
+    token: str
+    platform: Optional[str] = None
+
+
+class PushTokenResponse(PushTokenCreate):
+    id: int
+
+    class Config:
+        from_attributes = True
+
+
+class Notification(BaseModel):
+    id: int
+    title: str
+    body: str
+    is_read: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True

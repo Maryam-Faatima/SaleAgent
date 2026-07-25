@@ -3,6 +3,8 @@ from bs4 import BeautifulSoup
 from sqlalchemy.orm import Session
 import models
 from email_service import email_service
+from repositories import DeviceTokenRepository, NotificationRepository
+from push_service import send_push_notifications
 
 
 async def scrape_price(url: str):
@@ -72,6 +74,8 @@ async def check_prices(db: Session):
         # Only alert if: target was set AND price just hit or beat it
         if price_dropped and target_hit:
             user_email = product.user.email if product.user else None
+            notification_title = f"Price drop for {product.title}"
+            notification_body = f"{product.title} is now ${new_price:.2f}. Your target was ${product.target_price:.2f}."
             if user_email:
                 email_service.send_price_drop_alert(
                     recipient_email=user_email,
@@ -81,6 +85,13 @@ async def check_prices(db: Session):
                     current_price=new_price,
                     target_price=product.target_price,
                 )
+
+            notification_repo = NotificationRepository(db)
+            notification_repo.create(product.user_id, notification_title, notification_body)
+
+            token_repo = DeviceTokenRepository(db)
+            tokens = token_repo.get_tokens_for_user(product.user_id)
+            send_push_notifications(tokens, notification_title, notification_body)
 
         # Always update the stored price
         product.current_price = new_price
