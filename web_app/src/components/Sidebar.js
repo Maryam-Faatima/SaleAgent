@@ -1,49 +1,94 @@
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { api } from "../services/api";
+"use client";
 
-export default function Sidebar({ isOpen = true, onToggle }) {
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { LayoutDashboard, Package, PlusCircle, Tag, Bell, User, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+
+export default function Sidebar({ isOpen = true, isMobile = false, onToggle }) {
   const pathname = usePathname();
-  const sidebarClass = isOpen ? "sidebar" : "sidebar closed";
+  const router = useRouter();
+
+  const links = [
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/products", label: "Tracked Items", icon: Package },
+    { href: "/track", label: "Track New Item", icon: PlusCircle },
+    { href: "/codes", label: "Promo Codes", icon: Tag },
+    { href: "/notifications", label: "Notifications", icon: Bell },
+    { href: "/profile", label: "Settings", icon: User },
+  ];
+
+  const sidebarClass = [
+    "sidebar",
+    !isOpen && !isMobile ? "collapsed" : "",
+    isMobile && isOpen ? "mobile-open" : "",
+  ].filter(Boolean).join(" ");
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    router.push("/");
+  };
 
   return (
     <aside className={sidebarClass}>
-      <div className="sidebar-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "3rem" }}>
-        <div className="sidebar-logo" style={{ margin: 0, textAlign: "left" }}>SaleAgent</div>
-        <button 
-          className="close-sidebar-btn" 
-          onClick={onToggle}
-          style={{
-            background: "none",
-            border: "none",
-            fontSize: "1.5rem",
-            color: "var(--text-muted)",
-            cursor: "pointer",
-            width: "auto",
-            padding: "0 0.5rem",
-            boxShadow: "none"
-          }}
-          aria-label="Close sidebar"
-        >
-          ✕
-        </button>
+      <div className="sidebar-header">
+        <div className="sidebar-logo">
+          <div className="logo-icon-badge">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+              <path d="M3 6h18" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+          </div>
+          <span className="logo-text">SalePop</span>
+        </div>
+        {!isMobile && (
+          <button
+            className="sidebar-toggle-btn"
+            onClick={onToggle}
+            aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"}
+            title={isOpen ? "Collapse menu" : "Expand menu"}
+          >
+            {isOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+          </button>
+        )}
       </div>
-      <nav style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-        <Link href="/dashboard" className={`nav-link ${pathname === '/dashboard' ? 'active' : ''}`}>
-          Overview
-        </Link>
-        <Link href="/products" className={`nav-link ${pathname === '/products' ? 'active' : ''}`}>
-          Tracked Products
-        </Link>
-        <Link href="/track" className={`nav-link ${pathname === '/track' ? 'active' : ''}`}>
-          Track New
-        </Link>
-        <Link href="/codes" className={`nav-link ${pathname === '/codes' ? 'active' : ''}`}>
-          Discount Codes
-        </Link>
+
+      <nav className="nav-section">
+        {links.map((link) => {
+          const Icon = link.icon;
+          const isActive = pathname === link.href;
+          return (
+            <div key={link.href} className="nav-link-wrapper">
+              <Link
+                href={link.href}
+                className={`nav-link ${isActive ? "active" : ""}`}
+                onClick={() => { if (isMobile) onToggle(); }}
+              >
+                <div className="nav-icon-box">
+                  <Icon size={20} />
+                </div>
+                <span className="link-label">{link.label}</span>
+              </Link>
+              {!isOpen && !isMobile && (
+                <div className="sidebar-tooltip">{link.label}</div>
+              )}
+            </div>
+          );
+        })}
       </nav>
-      <div>
-        <button className="secondary" onClick={() => api.logout()}>Log Out</button>
+
+      <div className="sidebar-bottom">
+        <div className="nav-link-wrapper">
+          <button className="sidebar-logout-btn nav-link" onClick={handleLogout} title="Log Out">
+            <div className="nav-icon-box">
+              <LogOut size={18} />
+            </div>
+            <span className="link-label">Log Out</span>
+          </button>
+          {!isOpen && !isMobile && (
+            <div className="sidebar-tooltip">Log Out</div>
+          )}
+        </div>
       </div>
     </aside>
   );

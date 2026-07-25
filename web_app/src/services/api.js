@@ -60,6 +60,15 @@ export const api = {
     return res.json();
   },
 
+  async deleteProduct(id) {
+    const res = await fetch(`${API_URL}/products/${id}`, {
+      method: "DELETE",
+      headers: getHeaders()
+    });
+    if (!res.ok && res.status !== 204) throw new Error("Could not delete product");
+    return true;
+  },
+
   async fetchCodes() {
     const res = await fetch(`${API_URL}/discount_codes/`, { headers: getHeaders() });
     if (!res.ok) return [];
@@ -80,6 +89,12 @@ export const api = {
       method: "DELETE",
       headers: getHeaders()
     });
+  },
+
+  async fetchNotifications() {
+    const res = await fetch(`${API_URL}/notifications/`, { headers: getHeaders() });
+    if (!res.ok) return [];
+    return await res.json();
   },
 
   async forgotPassword(email) {

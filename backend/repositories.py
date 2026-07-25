@@ -2,7 +2,6 @@ from sqlalchemy.orm import Session
 import models
 import schemas
 from typing import List, Optional
-from scraper import scrape_price
 from auth import get_password_hash
 
 class UserRepository:
@@ -40,6 +39,7 @@ class ProductRepository:
         self.db = db
 
     async def create_product(self, product_data: schemas.ProductCreate, user_id: int) -> models.Product:
+        from scraper import scrape_price
         initial_price = await scrape_price(product_data.url)
         
         db_product = models.Product(
