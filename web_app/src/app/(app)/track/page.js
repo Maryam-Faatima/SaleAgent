@@ -1,93 +1,121 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { api } from "../../../services/api";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Plus, Link2, DollarSign, Tag } from "lucide-react";
+import { api } from "../../../services/api";
 
-export default function TrackNewPage() {
+export default function TrackPage() {
   const router = useRouter();
   const [url, setUrl] = useState("");
-  const [title, setTitle] = useState("");
   const [targetPrice, setTargetPrice] = useState("");
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState(null);
+  const [error, setError] = useState(null);
 
-  const handleAddProduct = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!url || !title) return;
+    if (!url || !targetPrice) return;
+
     setLoading(true);
-    setMessage(null);
+    setError(null);
+
     try {
-      await api.trackProduct({
-        url,
-        title,
-        target_price: targetPrice ? parseFloat(targetPrice) : null
-      });
-      setUrl("");
-      setTitle("");
-      setTargetPrice("");
-      setMessage({ type: "success", text: "Product successfully tracked!" });
-      setTimeout(() => {
-        router.push("/products");
-      }, 1500);
-    } catch (e) {
-      console.error(e);
-      setMessage({ type: "error", text: "Failed to track product. Please check the URL and try again." });
+      await api.createProduct(url, parseFloat(targetPrice));
+      router.push("/products");
+    } catch (err) {
+      console.error("Failed to track product:", err);
+      setError(err.message || "Failed to add product for tracking. Please check the URL.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
-    <div style={{ maxWidth: "600px", margin: "0 auto" }}>
-      <h1 className="page-title">Track New Product</h1>
-      
-      <div className="panel">
-        <h2>Product Details</h2>
-        {message && (
-          <div className={`message ${message.type}`} style={{
-            padding: "1rem",
-            borderRadius: "8px",
-            marginBottom: "1.5rem",
-            fontSize: "0.95rem",
-            backgroundColor: message.type === "success" ? "rgba(127, 174, 147, 0.15)" : "rgba(184, 92, 107, 0.14)",
-            color: message.type === "success" ? "var(--success-mint)" : "var(--danger-muted)",
-            border: `1px solid ${message.type === "success" ? "var(--success-mint)" : "var(--danger-muted)"}`
-          }}>
-            {message.text}
-          </div>
-        )}
-        <form onSubmit={handleAddProduct}>
+    <div className="track-section">
+      <div className="page-top-bar">
+        <div>
+          <h1>Track New Product</h1>
+          <p style={{ color: "var(--text-secondary)", margin: 0, fontSize: "0.9rem" }}>
+            Paste a product link from any supported store to monitor its price.
+          </p>
+        </div>
+      </div>
+
+      {error && (
+        <div
+          style={{
+            padding: "0.85rem 1rem",
+            borderRadius: 12,
+            marginBottom: "1.25rem",
+            fontSize: "0.85rem",
+            fontWeight: 600,
+            background: "#FDF2F4",
+            color: "var(--danger-muted)",
+            border: "1px solid #F5C6CB",
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      <div className="card-panel">
+        <form onSubmit={handleSubmit}>
           <div className="input-group">
-            <label>Product URL</label>
-            <input 
-              type="url" 
-              placeholder="https://example.com/product/..." 
-              value={url} 
-              onChange={(e) => setUrl(e.target.value)} 
-              required 
-            />
+            <label>Product Page URL</label>
+            <div style={{ position: "relative" }}>
+              <Link2
+                size={18}
+                style={{
+                  position: "absolute",
+                  left: 12,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "var(--text-secondary)",
+                }}
+              />
+              <input
+                type="url"
+                placeholder="https://example.com/product/123"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                style={{ paddingLeft: "2.5rem" }}
+                required
+              />
+            </div>
           </div>
-          <div className="input-group">
-            <label>Custom Title</label>
-            <input 
-              type="text" 
-              placeholder="e.g. AirPods Pro" 
-              value={title} 
-              onChange={(e) => setTitle(e.target.value)} 
-              required 
-            />
-          </div>
+
           <div className="input-group">
             <label>Target Price ($)</label>
-            <input 
-              type="number" 
-              placeholder="We will alert you at or below this price" 
-              value={targetPrice} 
-              onChange={(e) => setTargetPrice(e.target.value)} 
-            />
+            <div style={{ position: "relative" }}>
+              <DollarSign
+                size={18}
+                style={{
+                  position: "absolute",
+                  left: 12,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "var(--text-secondary)",
+                }}
+              />
+              <input
+                type="number"
+                step="0.01"
+                placeholder="99.99"
+                value={targetPrice}
+                onChange={(e) => setTargetPrice(e.target.value)}
+                style={{ paddingLeft: "2.5rem" }}
+                required
+              />
+            </div>
           </div>
-          <button type="submit" disabled={loading} style={{ marginTop: "1rem" }}>
-            {loading ? "Tracking & Scraping..." : "Start Tracking Product"}
+
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={loading}
+            style={{ width: "100%", marginTop: "1rem" }}
+          >
+            {loading ? "Adding Product..." : "Start Tracking"}
           </button>
         </form>
       </div>
