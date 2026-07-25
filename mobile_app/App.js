@@ -29,13 +29,20 @@ import {
 } from "./src/services/api";
 
 const TOKEN_KEY = "saleagent.auth.token";
-const APP_BG = "#faf5f8";
+// Elegant Dusty Rose × Mauve × Deep Purple
+const APP_BG = "#f7f2f4";
+const SURFACE_ALT = "#f1e7ec";
 const CARD_BG = "#ffffff";
-const ACCENT = "#e599d1";
-const ACCENT_DARK = "#c39bd3";
-const TEXT_DARK = "#4a3e47";
-const TEXT_MUTED = "#9c8c98";
-const CARD_BORDER = "#f7eef5";
+const ACCENT = "#c98ca3"; // rose-dusty (primary)
+const ACCENT_DARK = "#a96782"; // rose-dusty-dark
+const MAUVE = "#8e6c88";
+const PURPLE_DEEP = "#4b2e52";
+const TEXT_DARK = "#2b1f2a";
+const TEXT_MUTED = "#6e5a69";
+const CARD_BORDER = "#e4d3db";
+const SUCCESS = "#7fae93";
+const WARNING = "#d9a56a";
+const DANGER = "#b85c6b";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -202,9 +209,12 @@ function AuthScreen({ onAuthenticated }) {
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.authShell} keyboardShouldPersistTaps="handled">
         <View style={styles.heroBlock}>
-          <Text style={styles.brandMark}>SaleAgent 🛍️</Text>
-          <Text style={styles.heroTitle}>Track deals. Save money. Get pinged.</Text>
-          <Text style={styles.heroCopy}>Soft, aesthetic deal tracking right in your pocket.</Text>
+          <Text style={styles.brandMark}>SaleAgent</Text>
+          <Text style={styles.heroTitle}>Did my price drop yet?</Text>
+          <Text style={styles.heroCopy}>
+            Your quiet, premium deal concierge — track prices and get pinged the moment your
+            target hits.
+          </Text>
         </View>
 
         <Panel>
@@ -228,7 +238,7 @@ function AuthScreen({ onAuthenticated }) {
               </Pressable>
             </View>
           ) : (
-            <Text style={styles.forgotHeader}>Reset Password 🔒</Text>
+            <Text style={styles.forgotHeader}>Reset Password</Text>
           )}
 
           {mode !== "forgot" && (
@@ -621,7 +631,7 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
   },
   heroTitle: {
-    color: TEXT_DARK,
+    color: PURPLE_DEEP,
     fontSize: 26,
     fontWeight: "800",
     textAlign: "center",
@@ -633,15 +643,15 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: CARD_BG,
-    borderRadius: 20,
+    borderRadius: 16,
     padding: 20,
     gap: 14,
     borderWidth: 1,
     borderColor: CARD_BORDER,
-    shadowColor: "#e599d1",
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
+    shadowColor: PURPLE_DEEP,
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
     elevation: 2,
   },
   forgotHeader: {
@@ -652,7 +662,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   input: {
-    backgroundColor: "#faf5f8",
+    backgroundColor: SURFACE_ALT,
     borderWidth: 1,
     borderColor: CARD_BORDER,
     borderRadius: 12,
@@ -662,7 +672,7 @@ const styles = StyleSheet.create({
     color: TEXT_DARK,
   },
   button: {
-    backgroundColor: ACCENT,
+    backgroundColor: PURPLE_DEEP,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: "center",
@@ -670,7 +680,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   buttonSecondary: {
-    backgroundColor: "#f3ebe6",
+    backgroundColor: SURFACE_ALT,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
@@ -691,7 +701,7 @@ const styles = StyleSheet.create({
   },
   segmentRow: {
     flexDirection: "row",
-    backgroundColor: "#faf5f8",
+    backgroundColor: SURFACE_ALT,
     borderRadius: 14,
     padding: 4,
     gap: 4,
@@ -711,13 +721,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: "#f5eaf2",
+    backgroundColor: SURFACE_ALT,
+    borderWidth: 1,
+    borderColor: CARD_BORDER,
   },
   segmentActive: {
     backgroundColor: CARD_BG,
   },
   segmentActiveCompact: {
-    backgroundColor: ACCENT,
+    backgroundColor: PURPLE_DEEP,
+    borderColor: PURPLE_DEEP,
   },
   segmentText: {
     color: TEXT_MUTED,
@@ -772,10 +785,11 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   statValue: {
-    color: ACCENT,
+    color: PURPLE_DEEP,
     fontSize: 26,
     fontWeight: "900",
     marginTop: 4,
+    fontVariant: ["tabular-nums"],
   },
   sectionGap: {
     gap: 12,
@@ -798,7 +812,7 @@ const styles = StyleSheet.create({
   listItem: {
     borderRadius: 14,
     padding: 14,
-    backgroundColor: "#faf5f8",
+    backgroundColor: SURFACE_ALT,
     borderWidth: 1,
     borderColor: CARD_BORDER,
     flexDirection: "row",
@@ -825,23 +839,25 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   priceBadge: {
-    color: "#16a34a",
+    color: SUCCESS,
     fontWeight: "800",
     fontSize: 17,
+    fontVariant: ["tabular-nums"],
   },
   codeBadge: {
     color: "#ffffff",
-    backgroundColor: ACCENT,
+    backgroundColor: PURPLE_DEEP,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
     fontWeight: "800",
     fontSize: 13,
+    letterSpacing: 0.5,
   },
   alertItem: {
     borderRadius: 14,
     padding: 14,
-    backgroundColor: "#faf5f8",
+    backgroundColor: SURFACE_ALT,
     borderWidth: 1,
     borderColor: CARD_BORDER,
     gap: 6,

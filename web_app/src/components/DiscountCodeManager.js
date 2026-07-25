@@ -6,6 +6,17 @@ export default function DiscountCodeManager() {
   const [brand, setBrand] = useState("");
   const [code, setCode] = useState("");
   const [description, setDescription] = useState("");
+  const [copiedId, setCopiedId] = useState(null);
+
+  const copyToClipboard = async (value, id) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((current) => (current === id ? null : current)), 1500);
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   useEffect(() => {
     loadCodes();
@@ -83,16 +94,40 @@ export default function DiscountCodeManager() {
         {codes.length === 0 ? (
           <p className="empty-state">No codes saved yet.</p>
         ) : (
-          codes.map((c) => (
-            <div className="item-card" key={c.id}>
-              <div className="item-details">
-                <h3>{c.brand}</h3>
-                <p>{c.description}</p>
-                <code style={{background: "rgba(0,0,0,0.3)", padding: "0.2rem 0.5rem", borderRadius: "4px", color: "#e2e8f0"}}>{c.code}</code>
-              </div>
-              <button className="danger" onClick={() => deleteCode(c.id)}>Delete</button>
-            </div>
-          ))
+          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            {codes.map((c) => {
+              const isCopied = copiedId === c.id;
+              return (
+                <div className="item-card" key={c.id}>
+                  <div className="item-details">
+                    <h3>{c.brand}</h3>
+                    {c.description && <p style={{ marginBottom: "0.75rem" }}>{c.description}</p>}
+                    <button
+                      type="button"
+                      className={`code-pill${isCopied ? " copied" : ""}`}
+                      onClick={() => copyToClipboard(c.code, c.id)}
+                      aria-label={isCopied ? "Code copied" : `Copy code ${c.code}`}
+                    >
+                      <span>{c.code}</span>
+                      <span className="copy-icon" aria-hidden="true">
+                        {isCopied ? (
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        ) : (
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                          </svg>
+                        )}
+                      </span>
+                    </button>
+                  </div>
+                  <button className="danger" onClick={() => deleteCode(c.id)}>Delete</button>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
     </div>
