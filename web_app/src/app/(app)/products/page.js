@@ -129,7 +129,7 @@ export default function ProductsPage() {
       ) : (
         <div className="products-grid">
           {filtered.map((product) => (
-            <ProductCard key={product.id} product={product} onDelete={handleDeleteProduct} />
+            <ProductCard key={product.id} product={product} onDeleteSuccess={handleDeleteProduct} />
           ))}
         </div>
       )}

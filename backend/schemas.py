@@ -4,7 +4,7 @@ from datetime import datetime
 
 class ProductBase(BaseModel):
     url: str
-    title: str
+    title: Optional[str] = None
     target_price: Optional[float] = None
 
 class ProductCreate(ProductBase):
@@ -12,6 +12,7 @@ class ProductCreate(ProductBase):
 
 class Product(ProductBase):
     id: int
+    image_url: Optional[str] = None
     initial_price: Optional[float] = None
     current_price: Optional[float] = None
     is_active: bool

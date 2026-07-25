@@ -13,8 +13,19 @@ from auth import verify_password, create_access_token, get_current_user
 
 models.Base.metadata.create_all(bind=engine)
 
+def _run_migrations():
+    """Add new columns to existing tables without Alembic."""
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        # Add image_url column if it doesn't exist (PostgreSQL supports IF NOT EXISTS)
+        conn.execute(text(
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url VARCHAR"
+        ))
+        conn.commit()
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    _run_migrations()
     start_scheduler()
     yield
 

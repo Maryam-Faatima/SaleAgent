@@ -2,7 +2,8 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Bell, Tag, TrendingDown, ArrowRight, ShoppingBag } from "lucide-react";
+import { Search, Bell, Tag, TrendingDown, ArrowRight, ShoppingBag, Smartphone } from "lucide-react";
+import Link from "next/link";
 import Auth from "../components/Auth";
 import Footer from "../components/Footer";
 
@@ -48,7 +49,27 @@ function LandingContent() {
           </svg>
           <span style={{ color: "#fff" }}>SalePop</span>
         </div>
-        <div style={{ display: "flex", gap: "0.75rem" }}>
+        <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+          <Link
+            href="/get-app"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.4rem",
+              color: "rgba(255,255,255,0.85)",
+              fontSize: "0.88rem",
+              fontWeight: 600,
+              textDecoration: "none",
+              padding: "0.4rem 0.85rem",
+              borderRadius: 8,
+              border: "1px solid rgba(255,255,255,0.2)",
+              transition: "background 0.2s ease, color 0.2s ease",
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,255,255,0.12)"; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}
+          >
+            <Smartphone size={15} /> Get the App
+          </Link>
           <button className="btn-outline" onClick={() => { setShowAuth(true); setAuthView("login"); }} style={{ borderColor: "rgba(255,255,255,0.4)", color: "#fff", padding: "0.5rem 1.25rem" }}>
             Log In
           </button>

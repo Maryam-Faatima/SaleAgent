@@ -5,12 +5,19 @@ import models
 from email_service import email_service
 from repositories import DeviceTokenRepository, NotificationRepository
 from push_service import send_push_notifications
+import json
+import re
 
 
-async def scrape_price(url: str):
+async def scrape_product_data(url: str) -> dict:
     """
-    Attempts to scrape a product price from a URL using common metadata patterns.
-    Returns a float price or None if scraping fails.
+    Scrapes a product page and returns a dict with:
+      - price (float | None)
+      - title (str | None)
+      - image_url (str | None)
+
+    Tries Open Graph meta tags first, then JSON-LD structured data,
+    then fallback HTML selectors.
     """
     headers = {
         "User-Agent": (
@@ -19,41 +26,100 @@ async def scrape_price(url: str):
             "Chrome/124.0.0.0 Safari/537.36"
         )
     }
+    result = {"price": None, "title": None, "image_url": None}
+
     try:
         async with httpx.AsyncClient(follow_redirects=True) as client:
             response = await client.get(url, headers=headers, timeout=15.0)
             response.raise_for_status()
             soup = BeautifulSoup(response.content, "html.parser")
 
-            # Strategy 1: Open Graph / Facebook product price meta tag
+            # ── Title ──────────────────────────────────────────────────────────
+            # 1. og:title
+            og_title = soup.find("meta", property="og:title")
+            if og_title and og_title.get("content"):
+                result["title"] = og_title["content"].strip()
+
+            # 2. <title> tag fallback
+            if not result["title"]:
+                title_tag = soup.find("title")
+                if title_tag and title_tag.text:
+                    result["title"] = title_tag.text.strip()
+
+            # ── Image ──────────────────────────────────────────────────────────
+            # 1. og:image (highest quality, used by all major e-commerce sites)
+            og_image = soup.find("meta", property="og:image")
+            if og_image and og_image.get("content"):
+                result["image_url"] = og_image["content"].strip()
+
+            # 2. twitter:image fallback
+            if not result["image_url"]:
+                tw_image = soup.find("meta", {"name": "twitter:image"})
+                if tw_image and tw_image.get("content"):
+                    result["image_url"] = tw_image["content"].strip()
+
+            # ── Price ──────────────────────────────────────────────────────────
+            # Strategy 1: Open Graph product price meta tag
             meta_price = soup.find("meta", property="product:price:amount")
             if meta_price and meta_price.get("content"):
-                return float(meta_price["content"])
-
-            # Strategy 2: og:price meta tag
-            meta_og = soup.find("meta", property="og:price:amount")
-            if meta_og and meta_og.get("content"):
-                return float(meta_og["content"])
-
-            # Strategy 3: JSON-LD structured data
-            import json, re
-            scripts = soup.find_all("script", type="application/ld+json")
-            for script in scripts:
                 try:
-                    data = json.loads(script.string or "")
-                    if isinstance(data, dict):
-                        offers = data.get("offers", {})
-                        price = offers.get("price") if isinstance(offers, dict) else None
-                        if price:
-                            return float(price)
-                except Exception:
+                    result["price"] = float(meta_price["content"])
+                except (ValueError, TypeError):
                     pass
 
-            return None
+            # Strategy 2: og:price meta tag
+            if result["price"] is None:
+                meta_og = soup.find("meta", property="og:price:amount")
+                if meta_og and meta_og.get("content"):
+                    try:
+                        result["price"] = float(meta_og["content"])
+                    except (ValueError, TypeError):
+                        pass
+
+            # Strategy 3: JSON-LD structured data
+            if result["price"] is None:
+                scripts = soup.find_all("script", type="application/ld+json")
+                for script in scripts:
+                    try:
+                        data = json.loads(script.string or "")
+                        if isinstance(data, dict):
+                            # Grab image from JSON-LD if not found yet
+                            if not result["image_url"]:
+                                ld_image = data.get("image")
+                                if isinstance(ld_image, str):
+                                    result["image_url"] = ld_image
+                                elif isinstance(ld_image, list) and ld_image:
+                                    result["image_url"] = ld_image[0]
+
+                            # Grab title from JSON-LD if not found yet
+                            if not result["title"]:
+                                result["title"] = data.get("name") or data.get("title")
+
+                            # Grab price
+                            offers = data.get("offers", {})
+                            if isinstance(offers, dict):
+                                price = offers.get("price")
+                                if price:
+                                    result["price"] = float(price)
+                            elif isinstance(offers, list) and offers:
+                                price = offers[0].get("price")
+                                if price:
+                                    result["price"] = float(price)
+                    except Exception:
+                        pass
+
+            return result
 
     except Exception as e:
         print(f"[Scraper] Error scraping {url}: {e}")
-        return None
+        return result
+
+
+# Keep backward-compatible alias used by the scheduler
+async def scrape_price(url: str):
+    """Returns just the price float (or None) for scheduler use."""
+    data = await scrape_product_data(url)
+    return data["price"]
 
 
 async def check_prices(db: Session):

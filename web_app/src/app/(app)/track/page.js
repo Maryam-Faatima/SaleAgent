@@ -2,25 +2,30 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Link2, DollarSign, Tag } from "lucide-react";
+import { Plus, Link2, DollarSign, FileText } from "lucide-react";
 import { api } from "../../../services/api";
 
 export default function TrackPage() {
   const router = useRouter();
   const [url, setUrl] = useState("");
+  const [title, setTitle] = useState("");
   const [targetPrice, setTargetPrice] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!url || !targetPrice) return;
+    if (!url) return;
 
     setLoading(true);
     setError(null);
 
     try {
-      await api.createProduct(url, parseFloat(targetPrice));
+      const payload = { url };
+      if (title.trim()) payload.title = title.trim();
+      if (targetPrice) payload.target_price = parseFloat(targetPrice);
+
+      await api.trackProduct(payload);
       router.push("/products");
     } catch (err) {
       console.error("Failed to track product:", err);
@@ -60,8 +65,9 @@ export default function TrackPage() {
 
       <div className="card-panel">
         <form onSubmit={handleSubmit}>
+          {/* Product URL — required */}
           <div className="input-group">
-            <label>Product Page URL</label>
+            <label>Product Page URL <span style={{ color: "var(--rose-dusty)" }}>*</span></label>
             <div style={{ position: "relative" }}>
               <Link2
                 size={18}
@@ -84,8 +90,37 @@ export default function TrackPage() {
             </div>
           </div>
 
+          {/* Title — optional */}
           <div className="input-group">
-            <label>Target Price ($)</label>
+            <label>
+              Product Title <span style={{ color: "var(--text-secondary)", fontWeight: 400 }}>(optional)</span>
+            </label>
+            <div style={{ position: "relative" }}>
+              <FileText
+                size={18}
+                style={{
+                  position: "absolute",
+                  left: 12,
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "var(--text-secondary)",
+                }}
+              />
+              <input
+                type="text"
+                placeholder="e.g. Nike Air Max 90"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                style={{ paddingLeft: "2.5rem" }}
+              />
+            </div>
+          </div>
+
+          {/* Target Price — optional */}
+          <div className="input-group">
+            <label>
+              Target Price ($) <span style={{ color: "var(--text-secondary)", fontWeight: 400 }}>(optional — get alerted when price drops below this)</span>
+            </label>
             <div style={{ position: "relative" }}>
               <DollarSign
                 size={18}
@@ -100,11 +135,11 @@ export default function TrackPage() {
               <input
                 type="number"
                 step="0.01"
+                min="0"
                 placeholder="99.99"
                 value={targetPrice}
                 onChange={(e) => setTargetPrice(e.target.value)}
                 style={{ paddingLeft: "2.5rem" }}
-                required
               />
             </div>
           </div>
@@ -115,7 +150,11 @@ export default function TrackPage() {
             disabled={loading}
             style={{ width: "100%", marginTop: "1rem" }}
           >
-            {loading ? "Adding Product..." : "Start Tracking"}
+            {loading ? "Adding Product…" : (
+              <>
+                <Plus size={18} /> Start Tracking
+              </>
+            )}
           </button>
         </form>
       </div>

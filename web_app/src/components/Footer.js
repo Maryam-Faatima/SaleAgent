@@ -36,6 +36,7 @@ export default function Footer() {
             <li><Link href="/codes">Discount Codes</Link></li>
             <li><Link href="/notifications">Notifications</Link></li>
             <li><Link href="/profile">Profile &amp; Settings</Link></li>
+            <li><Link href="/get-app">Get the App</Link></li>
           </ul>
         </div>
 

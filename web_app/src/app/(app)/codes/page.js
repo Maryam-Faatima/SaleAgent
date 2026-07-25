@@ -37,7 +37,7 @@ export default function CodesPage() {
     if (!newCode.brand || !newCode.code) return;
 
     try {
-      const created = await api.addCode(newCode);
+      const created = await api.saveCode(newCode);
       setCodes((prev) => [created || { ...newCode, id: Date.now() }, ...prev]);
       setShowAddModal(false);
       setNewCode({ brand: "", code: "", discount: "", expiry: "" });

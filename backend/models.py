@@ -23,6 +23,7 @@ class Product(Base):
     id = Column(Integer, primary_key=True, index=True)
     url = Column(String, index=True)
     title = Column(String, index=True)
+    image_url = Column(String, nullable=True)
     initial_price = Column(Float, nullable=True)
     target_price = Column(Float, nullable=True)
     current_price = Column(Float, nullable=True)

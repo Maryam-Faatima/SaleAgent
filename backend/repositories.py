@@ -39,12 +39,26 @@ class ProductRepository:
         self.db = db
 
     async def create_product(self, product_data: schemas.ProductCreate, user_id: int) -> models.Product:
-        from scraper import scrape_price
-        initial_price = await scrape_price(product_data.url)
-        
+        from scraper import scrape_product_data
+        from urllib.parse import urlparse
+
+        # Scrape title, image, and price in one HTTP request
+        scraped = await scrape_product_data(product_data.url)
+
+        # User-supplied title takes priority; fall back to scraped title then domain
+        resolved_title = (
+            product_data.title
+            or scraped.get("title")
+            or urlparse(product_data.url).hostname
+            or "Untitled Product"
+        )
+
+        initial_price = scraped.get("price")
+
         db_product = models.Product(
             url=product_data.url,
-            title=product_data.title,
+            title=resolved_title,
+            image_url=scraped.get("image_url"),
             target_price=product_data.target_price,
             initial_price=initial_price,
             current_price=initial_price,
@@ -54,6 +68,7 @@ class ProductRepository:
         self.db.commit()
         self.db.refresh(db_product)
         return db_product
+
 
     def get_by_user(self, user_id: int) -> List[models.Product]:
         return self.db.query(models.Product).filter(models.Product.user_id == user_id).all()

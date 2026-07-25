@@ -1,26 +1,25 @@
 import { useState } from "react";
+import { Trash2, RotateCcw, ShoppingBag, CheckCircle, ExternalLink } from "lucide-react";
 import { api } from "../services/api";
 
 export default function ProductCard({ product, onDeleteSuccess }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [undoing, setUndoing] = useState(false);
+  const [imgError, setImgError] = useState(false);
 
-  // Field flags noted for backend clarity:
-  // - NEW FIELD NEEDED: image_url on product model
-  // - NEW FIELD NEEDED: original_price and current_price on product model
-  const imageUrl = product.image_url || null;
+  const imageUrl = !imgError ? (product.image_url || null) : null;
   const originalPrice = product.initial_price || product.original_price || null;
-  const currentPrice = product.current_price ?? originalPrice ?? 0;
+  const currentPrice = product.current_price ?? originalPrice ?? null;
   const targetPrice = product.target_price || null;
 
-  const isPriceDropped = originalPrice && currentPrice < originalPrice;
-  const isTargetHit = targetPrice && currentPrice <= targetPrice;
+  const isPriceDropped = originalPrice && currentPrice !== null && currentPrice < originalPrice;
+  const isTargetHit = targetPrice && currentPrice !== null && currentPrice <= targetPrice;
 
-  // Calculate target proximity progress percentage
+  // Calculate target proximity progress percentage (0–100)
   let progressPercent = 0;
   if (targetPrice && originalPrice && originalPrice > targetPrice) {
     const totalDiff = originalPrice - targetPrice;
-    const currentDiff = originalPrice - currentPrice;
+    const currentDiff = originalPrice - (currentPrice ?? originalPrice);
     progressPercent = Math.min(100, Math.max(0, Math.round((currentDiff / totalDiff) * 100)));
   } else if (isTargetHit) {
     progressPercent = 100;
@@ -39,7 +38,7 @@ export default function ProductCard({ product, onDeleteSuccess }) {
       }
     }, 4000);
 
-    // Save timer for cancellation
+    // Save timer ID for undo cancellation
     product._undoTimer = timer;
   };
 
@@ -50,12 +49,25 @@ export default function ProductCard({ product, onDeleteSuccess }) {
 
   if (undoing) {
     return (
-      <div className="product-card" style={{ background: "var(--bg-surface-alt)", justifyContent: "center", alignItems: "center", textAlign: "center" }}>
+      <div
+        className="product-card"
+        style={{
+          background: "var(--bg-surface-alt)",
+          justifyContent: "center",
+          alignItems: "center",
+          textAlign: "center",
+          minHeight: 160,
+        }}
+      >
         <p style={{ margin: "0 0 0.75rem 0", color: "var(--text-secondary)", fontSize: "0.9rem" }}>
           Product scheduled for removal…
         </p>
-        <button className="btn-secondary" onClick={handleCancelUndo} style={{ padding: "0.4rem 1rem", fontSize: "0.85rem" }}>
-          ↩️ Undo Removal
+        <button
+          className="btn-secondary"
+          onClick={handleCancelUndo}
+          style={{ padding: "0.4rem 1rem", fontSize: "0.85rem", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
+        >
+          <RotateCcw size={14} /> Undo Removal
         </button>
       </div>
     );
@@ -63,58 +75,110 @@ export default function ProductCard({ product, onDeleteSuccess }) {
 
   return (
     <div className={`product-card ${isTargetHit ? "target-hit" : ""}`}>
-      {isTargetHit && <span className="target-badge">🎉 Target hit!</span>}
+      {/* Target Hit Badge */}
+      {isTargetHit && (
+        <span
+          className="target-badge"
+          style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+        >
+          <CheckCircle size={13} /> Target Hit!
+        </span>
+      )}
 
-      <div className="product-card-top">
+      {/* Product Image */}
+      <div className="product-image-wrap">
         {imageUrl ? (
-          <img src={imageUrl} alt={product.title} className="product-thumb" />
+          <img
+            src={imageUrl}
+            alt={product.title || "Product image"}
+            className="product-img"
+            onError={() => setImgError(true)}
+          />
         ) : (
-          <div className="product-thumb">🛍️</div>
-        )}
-        <div className="product-info">
-          <h3 className="product-title" title={product.title}>
-            {product.title}
-          </h3>
-
-          <div className="price-row tabular-nums">
-            {originalPrice && originalPrice !== currentPrice && (
-              <span className="price-original">${Number(originalPrice).toFixed(2)}</span>
-            )}
-            <span className={`price-current ${isPriceDropped ? "dropped" : ""}`}>
-              {isPriceDropped && "↓ "}
-              ${Number(currentPrice).toFixed(2)}
-            </span>
+          <div className="product-img-placeholder">
+            <ShoppingBag size={32} />
           </div>
-
-          {targetPrice && (
-            <div className="progress-container">
-              <span style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>
-                Target: <strong>${Number(targetPrice).toFixed(2)}</strong>
-              </span>
-              <div className="progress-bar-bg">
-                <div className="progress-bar-fill" style={{ width: `${progressPercent}%` }} />
-              </div>
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
-      <div className="card-actions">
-        {product.url ? (
+      {/* Product Info */}
+      <div className="product-info">
+        {/* Title */}
+        <h3 className="product-title" title={product.title}>
+          {product.title || "Untitled Product"}
+        </h3>
+
+        {/* URL link */}
+        {product.url && (
           <a
             href={product.url}
             target="_blank"
             rel="noreferrer"
-            style={{ fontSize: "0.85rem", color: "var(--mauve)", fontWeight: "600", textDecoration: "none" }}
+            className="product-store-link"
           >
-            View Store →
+            <ExternalLink size={12} />
+            <span>{(() => {
+              try { return new URL(product.url).hostname.replace("www.", ""); }
+              catch { return "View Store"; }
+            })()}</span>
           </a>
-        ) : <div />}
+        )}
 
+        {/* Prices */}
+        <div className="price-row tabular-nums" style={{ marginTop: "0.6rem" }}>
+          {originalPrice && originalPrice !== currentPrice && (
+            <span className="price-original">${Number(originalPrice).toFixed(2)}</span>
+          )}
+          {currentPrice !== null ? (
+            <span className={`price-current ${isPriceDropped ? "dropped" : ""}`}>
+              {isPriceDropped && <span style={{ fontSize: "0.9rem" }}>↓ </span>}
+              ${Number(currentPrice).toFixed(2)}
+            </span>
+          ) : (
+            <span className="price-current" style={{ color: "var(--text-secondary)", fontSize: "0.95rem" }}>
+              Price pending…
+            </span>
+          )}
+        </div>
+
+        {/* Target Price + Progress Bar */}
+        {targetPrice && (
+          <div className="progress-container">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
+                Target: <strong>${Number(targetPrice).toFixed(2)}</strong>
+              </span>
+              {progressPercent > 0 && (
+                <span style={{ fontSize: "0.72rem", fontWeight: 700, color: isTargetHit ? "var(--success-mint)" : "var(--rose-dusty)" }}>
+                  {progressPercent}%
+                </span>
+              )}
+            </div>
+            <div className="progress-bar-bg">
+              <div
+                className="progress-bar-fill"
+                style={{
+                  width: `${progressPercent}%`,
+                  background: isTargetHit
+                    ? "var(--success-mint)"
+                    : "var(--rose-dusty)",
+                }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Actions */}
+      <div className="card-actions">
         {confirmingDelete ? (
           <div className="inline-remove-confirm">
             <span>Remove?</span>
-            <button className="btn-danger" onClick={handleConfirmDelete} style={{ padding: "0.25rem 0.6rem" }}>
+            <button
+              className="btn-danger"
+              onClick={handleConfirmDelete}
+              style={{ padding: "0.25rem 0.6rem" }}
+            >
               Yes
             </button>
             <button
@@ -132,7 +196,7 @@ export default function ProductCard({ product, onDeleteSuccess }) {
             title="Remove product"
             aria-label="Remove product"
           >
-            🗑️
+            <Trash2 size={16} />
           </button>
         )}
       </div>
