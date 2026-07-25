@@ -56,17 +56,30 @@ export default function Auth({ onLogin }) {
 
   return (
     <div className="auth-container">
-      <div className="auth-card">
-        <h1 style={{ color: "var(--accent)", marginBottom: "0.5rem" }}>SaleAgent</h1>
-        <p style={{ color: "var(--text-muted)", marginBottom: "2rem" }}>
-          {view === "login" && "Welcome back. Log in to track your prices."}
-          {view === "signup" && "Create an account to start tracking."}
-          {view === "forgot" && "Enter your email to request a reset link."}
-          {view === "reset" && "Create a new strong password."}
-        </p>
+      <aside className="auth-hero">
+        <span className="auth-hero-kicker">SaleAgent</span>
+        <div>
+          <h2 className="auth-hero-title">Did my price drop yet?</h2>
+          <p className="auth-hero-copy">
+            Your quiet, premium deal concierge. Track prices, save codes, and get pinged the
+            moment your target hits.
+          </p>
+        </div>
+        <p className="auth-hero-foot">Track deals. Save money. Stay effortless.</p>
+      </aside>
 
-        {error && <p style={{ color: "var(--danger)", fontSize: "0.9rem", marginBottom: "1rem" }}>{error}</p>}
-        {infoMessage && <p style={{ color: "#10b981", fontSize: "0.9rem", marginBottom: "1rem" }}>{infoMessage}</p>}
+      <div className="auth-form-side">
+        <div className="auth-card">
+          <h1 style={{ color: "var(--purple-deep)", marginBottom: "0.5rem" }}>SaleAgent</h1>
+          <p style={{ color: "var(--text-secondary)", marginBottom: "2rem" }}>
+            {view === "login" && "Welcome back. Log in to track your prices."}
+            {view === "signup" && "Create an account to start tracking."}
+            {view === "forgot" && "Enter your email to request a reset link."}
+            {view === "reset" && "Create a new strong password."}
+          </p>
+
+          {error && <p style={{ color: "var(--danger-muted)", fontSize: "0.9rem", marginBottom: "1rem" }}>{error}</p>}
+          {infoMessage && <p style={{ color: "var(--success-mint)", fontSize: "0.9rem", marginBottom: "1rem" }}>{infoMessage}</p>}
 
         <form onSubmit={handleSubmit}>
           {(view === "login" || view === "signup") && (
@@ -138,11 +151,12 @@ export default function Auth({ onLogin }) {
             </button>
           )}
 
-          {(view === "forgot" || view === "reset") && (
-            <button className="secondary" onClick={() => { setView("login"); setError(""); setInfoMessage(""); }}>
-              Back to Sign In
-            </button>
-          )}
+            {(view === "forgot" || view === "reset") && (
+              <button className="secondary" onClick={() => { setView("login"); setError(""); setInfoMessage(""); }}>
+                Back to Sign In
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

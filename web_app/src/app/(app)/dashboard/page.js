@@ -18,16 +18,16 @@ export default function DashboardOverview() {
   return (
     <div>
       <h1 className="page-title">Dashboard Overview</h1>
-      <div style={{ display: "flex", gap: "2rem" }}>
-        <div className="panel" style={{ flex: 1 }}>
-          <h2 style={{ color: "var(--text-muted)", fontSize: "1rem" }}>Total Products Tracked</h2>
-          <p style={{ fontSize: "3rem", fontWeight: "800", color: "var(--accent)", margin: 0 }}>
+      <div style={{ display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
+        <div className="panel" style={{ flex: 1, minWidth: "220px" }}>
+          <h2 style={{ color: "var(--text-secondary)", fontSize: "0.95rem", fontWeight: 600 }}>Total Products Tracked</h2>
+          <p className="stat-value" style={{ fontSize: "3rem", fontWeight: "700", color: "var(--purple-deep)", margin: 0 }}>
             {stats.products}
           </p>
         </div>
-        <div className="panel" style={{ flex: 1 }}>
-          <h2 style={{ color: "var(--text-muted)", fontSize: "1rem" }}>Saved Discount Codes</h2>
-          <p style={{ fontSize: "3rem", fontWeight: "800", color: "var(--accent)", margin: 0 }}>
+        <div className="panel" style={{ flex: 1, minWidth: "220px" }}>
+          <h2 style={{ color: "var(--text-secondary)", fontSize: "0.95rem", fontWeight: 600 }}>Saved Discount Codes</h2>
+          <p className="stat-value" style={{ fontSize: "3rem", fontWeight: "700", color: "var(--rose-dusty-dark)", margin: 0 }}>
             {stats.codes}
           </p>
         </div>

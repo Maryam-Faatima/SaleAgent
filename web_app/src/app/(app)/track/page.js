@@ -49,9 +49,9 @@ export default function TrackNewPage() {
             borderRadius: "8px",
             marginBottom: "1.5rem",
             fontSize: "0.95rem",
-            backgroundColor: message.type === "success" ? "rgba(16, 185, 129, 0.15)" : "rgba(239, 68, 68, 0.15)",
-            color: message.type === "success" ? "#10b981" : "#fb7185",
-            border: `1px solid ${message.type === "success" ? "#10b981" : "#fb7185"}`
+            backgroundColor: message.type === "success" ? "rgba(127, 174, 147, 0.15)" : "rgba(184, 92, 107, 0.14)",
+            color: message.type === "success" ? "var(--success-mint)" : "var(--danger-muted)",
+            border: `1px solid ${message.type === "success" ? "var(--success-mint)" : "var(--danger-muted)"}`
           }}>
             {message.text}
           </div>
