@@ -48,7 +48,9 @@ class EmailService:
 
     def send_price_drop_alert(self, recipient_email: str, product_title: str,
                                product_url: str, initial_price: float,
-                               current_price: float, target_price: float) -> bool:
+                               current_price: float, target_price: float,
+                               currency_symbol: str = "Rs") -> bool:
+        sym = currency_symbol or "Rs"
         savings = round((initial_price or current_price) - current_price, 2)
         html = f"""
         <html>
@@ -56,8 +58,8 @@ class EmailService:
           <div style="max-width:560px;margin:40px auto;background:#fff;border-radius:16px;
                       box-shadow:0 10px 30px rgba(229,153,209,0.12);overflow:hidden;">
             <div style="background:linear-gradient(135deg,#e599d1,#c39bd3);padding:32px 40px;">
-              <h1 style="margin:0;color:#fff;font-size:24px;font-weight:800;">Price Drop Alert! 🎉</h1>
-              <p style="margin:8px 0 0;color:rgba(255,255,255,0.85);font-size:14px;">SaleAgent caught a deal for you</p>
+              <h1 style="margin:0;color:#fff;font-size:24px;font-weight:800;">Price Drop Alert!</h1>
+              <p style="margin:8px 0 0;color:rgba(255,255,255,0.85);font-size:14px;">SalePop caught a deal for you</p>
             </div>
             <div style="padding:32px 40px;">
               <h2 style="margin:0 0 24px;font-size:18px;color:#4a3e47;">{product_title}</h2>
@@ -65,23 +67,23 @@ class EmailService:
                 <tr>
                   <td width="48%" style="background:#faf5f8;border-radius:10px;padding:16px;text-align:center;">
                     <p style="margin:0;font-size:12px;color:#9c8c98;text-transform:uppercase;letter-spacing:0.5px;">Was</p>
-                    <p style="margin:4px 0 0;font-size:22px;font-weight:700;color:#9c8c98;text-decoration:line-through;">${initial_price or "—"}</p>
+                    <p style="margin:4px 0 0;font-size:22px;font-weight:700;color:#9c8c98;text-decoration:line-through;">{sym}{initial_price or "—"}</p>
                   </td>
                   <td width="4%"></td>
                   <td width="48%" style="background:#f0fdf4;border-radius:10px;padding:16px;text-align:center;border:2px solid #bbf7d0;">
                     <p style="margin:0;font-size:12px;color:#16a34a;text-transform:uppercase;letter-spacing:0.5px;font-weight:600;">Now</p>
-                    <p style="margin:4px 0 0;font-size:26px;font-weight:800;color:#16a34a;">${current_price}</p>
+                    <p style="margin:4px 0 0;font-size:26px;font-weight:800;color:#16a34a;">{sym}{current_price}</p>
                   </td>
                 </tr>
               </table>
-              <p style="margin:0 0 8px;font-size:14px;color:#9c8c98;">🎯 Your target was <strong>${target_price}</strong>{"— <strong>target reached!</strong>" if current_price <= (target_price or current_price + 1) else ""}</p>
-              {"<p style='margin:0 0 24px;font-size:14px;color:#16a34a;font-weight:600;'>💰 You save $" + str(savings) + " vs starting price!</p>" if savings > 0 else "<p style='margin-bottom:24px;'></p>"}
+              <p style="margin:0 0 8px;font-size:14px;color:#9c8c98;">Your target was <strong>{sym}{target_price}</strong>{"— <strong>target reached!</strong>" if current_price <= (target_price or current_price + 1) else ""}</p>
+              {"<p style='margin:0 0 24px;font-size:14px;color:#16a34a;font-weight:600;'>You save " + sym + str(savings) + " vs starting price!</p>" if savings > 0 else "<p style='margin-bottom:24px;'></p>"}
               <a href="{product_url}" style="display:block;background:linear-gradient(135deg,#e599d1,#c39bd3);
                        color:#fff;text-decoration:none;text-align:center;padding:14px 24px;
                        border-radius:12px;font-weight:700;font-size:16px;">View Deal →</a>
             </div>
             <div style="padding:16px 40px;border-top:1px solid #f7eef5;text-align:center;">
-              <p style="margin:0;font-size:12px;color:#9c8c98;">Sent by SaleAgent • Remove the product to stop alerts</p>
+              <p style="margin:0;font-size:12px;color:#9c8c98;">Sent by SalePop • Remove the product to stop alerts</p>
             </div>
           </div>
         </body>
@@ -89,7 +91,7 @@ class EmailService:
         """
         return self._send(
             to=recipient_email,
-            subject=f"🎉 Price Drop: {product_title} is now ${current_price}!",
+            subject=f"Price Drop: {product_title} is now {sym}{current_price}!",
             html=html,
         )
 

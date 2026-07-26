@@ -21,6 +21,9 @@ def _run_migrations():
         conn.execute(text(
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url VARCHAR"
         ))
+        conn.execute(text(
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS currency_symbol VARCHAR DEFAULT 'Rs'"
+        ))
         conn.commit()
 
 @asynccontextmanager

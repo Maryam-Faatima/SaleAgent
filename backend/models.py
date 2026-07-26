@@ -24,6 +24,7 @@ class Product(Base):
     url = Column(String, index=True)
     title = Column(String, index=True)
     image_url = Column(String, nullable=True)
+    currency_symbol = Column(String, default="Rs")
     initial_price = Column(Float, nullable=True)
     target_price = Column(Float, nullable=True)
     current_price = Column(Float, nullable=True)

@@ -26,13 +26,30 @@ async def scrape_product_data(url: str) -> dict:
             "Chrome/124.0.0.0 Safari/537.36"
         )
     }
-    result = {"price": None, "title": None, "image_url": None}
+    result = {"price": None, "title": None, "image_url": None, "currency_symbol": None}
+
+    CURRENCY_SYMBOL_MAP = {
+        "INR": "₹",
+        "USD": "$",
+        "EUR": "€",
+        "GBP": "£",
+        "PKR": "Rs",
+        "AED": "AED",
+        "CAD": "CA$",
+        "AUD": "AU$",
+    }
 
     try:
         async with httpx.AsyncClient(follow_redirects=True) as client:
             response = await client.get(url, headers=headers, timeout=15.0)
             response.raise_for_status()
             soup = BeautifulSoup(response.content, "html.parser")
+
+            # ── Currency Detection ──────────────────────────────────────────────
+            meta_curr = soup.find("meta", property="product:price:currency") or soup.find("meta", property="og:price:currency")
+            if meta_curr and meta_curr.get("content"):
+                curr_code = meta_curr["content"].strip().upper()
+                result["currency_symbol"] = CURRENCY_SYMBOL_MAP.get(curr_code, curr_code)
 
             # ── Title ──────────────────────────────────────────────────────────
             # 1. og:title
@@ -95,18 +112,37 @@ async def scrape_product_data(url: str) -> dict:
                             if not result["title"]:
                                 result["title"] = data.get("name") or data.get("title")
 
-                            # Grab price
+                            # Grab price & currency
                             offers = data.get("offers", {})
                             if isinstance(offers, dict):
                                 price = offers.get("price")
+                                curr = offers.get("priceCurrency")
+                                if curr and isinstance(curr, str):
+                                    result["currency_symbol"] = CURRENCY_SYMBOL_MAP.get(curr.upper(), curr)
                                 if price:
                                     result["price"] = float(price)
                             elif isinstance(offers, list) and offers:
                                 price = offers[0].get("price")
+                                curr = offers[0].get("priceCurrency")
+                                if curr and isinstance(curr, str):
+                                    result["currency_symbol"] = CURRENCY_SYMBOL_MAP.get(curr.upper(), curr)
                                 if price:
                                     result["price"] = float(price)
                     except Exception:
                         pass
+
+            # Domain-specific fallbacks — only if no currency was detected from
+            # structured data (meta tags or JSON-LD)
+            if not result["currency_symbol"]:
+                url_lower = url.lower()
+                if any(d in url_lower for d in ["daraz.pk", ".pk/", "pk.", "olx.com.pk"]):
+                    result["currency_symbol"] = "Rs"
+                elif any(d in url_lower for d in ["amazon.in", "flipkart.com", "myntra.com", ".in/"]):
+                    result["currency_symbol"] = "₹"
+                elif "amazon.com" in url_lower:
+                    result["currency_symbol"] = "$"
+                else:
+                    result["currency_symbol"] = "Rs"  # default for unrecognized sites
 
             return result
 
@@ -141,7 +177,8 @@ async def check_prices(db: Session):
         if price_dropped and target_hit:
             user_email = product.user.email if product.user else None
             notification_title = f"Price drop for {product.title}"
-            notification_body = f"{product.title} is now ${new_price:.2f}. Your target was ${product.target_price:.2f}."
+            sym = getattr(product, "currency_symbol", None) or "Rs"
+            notification_body = f"{product.title} is now {sym}{new_price:.2f}. Your target was {sym}{product.target_price:.2f}."
             if user_email:
                 email_service.send_price_drop_alert(
                     recipient_email=user_email,
@@ -150,6 +187,7 @@ async def check_prices(db: Session):
                     initial_price=product.initial_price,
                     current_price=new_price,
                     target_price=product.target_price,
+                    currency_symbol=sym,
                 )
 
             notification_repo = NotificationRepository(db)

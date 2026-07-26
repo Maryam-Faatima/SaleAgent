@@ -73,6 +73,8 @@ export default function ProductCard({ product, onDeleteSuccess }) {
     );
   }
 
+  const symbol = product.currency_symbol || "Rs";
+
   return (
     <div className={`product-card ${isTargetHit ? "target-hit" : ""}`}>
       {/* Target Hit Badge */}
@@ -127,12 +129,12 @@ export default function ProductCard({ product, onDeleteSuccess }) {
         {/* Prices */}
         <div className="price-row tabular-nums" style={{ marginTop: "0.6rem" }}>
           {originalPrice && originalPrice !== currentPrice && (
-            <span className="price-original">${Number(originalPrice).toFixed(2)}</span>
+            <span className="price-original">{symbol}{Number(originalPrice).toFixed(2)}</span>
           )}
           {currentPrice !== null ? (
             <span className={`price-current ${isPriceDropped ? "dropped" : ""}`}>
               {isPriceDropped && <span style={{ fontSize: "0.9rem" }}>↓ </span>}
-              ${Number(currentPrice).toFixed(2)}
+              {symbol}{Number(currentPrice).toFixed(2)}
             </span>
           ) : (
             <span className="price-current" style={{ color: "var(--text-secondary)", fontSize: "0.95rem" }}>
@@ -146,7 +148,7 @@ export default function ProductCard({ product, onDeleteSuccess }) {
           <div className="progress-container">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-                Target: <strong>${Number(targetPrice).toFixed(2)}</strong>
+                Target: <strong>{symbol}{Number(targetPrice).toFixed(2)}</strong>
               </span>
               {progressPercent > 0 && (
                 <span style={{ fontSize: "0.72rem", fontWeight: 700, color: isTargetHit ? "var(--success-mint)" : "var(--rose-dusty)" }}>

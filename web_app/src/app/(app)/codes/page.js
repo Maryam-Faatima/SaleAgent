@@ -145,7 +145,7 @@ export default function CodesPage() {
                 <label>Discount Amount (Optional)</label>
                 <input
                   type="text"
-                  placeholder="e.g. 20% OFF or $15"
+                  placeholder="e.g. 20% OFF or Rs500"
                   value={newCode.discount}
                   onChange={(e) => setNewCode({ ...newCode, discount: e.target.value })}
                 />

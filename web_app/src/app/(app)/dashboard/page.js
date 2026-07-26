@@ -138,12 +138,12 @@ export default function DashboardPage() {
                       {p.title || p.url}
                     </div>
                     <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>
-                      Target: ${p.target_price}
+                      Target: {p.currency_symbol || "Rs"}{p.target_price}
                     </div>
                   </div>
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
                     <span className="price-current tabular-nums" style={{ fontSize: "1rem" }}>
-                      ${p.current_price || p.target_price}
+                      {p.currency_symbol || "Rs"}{p.current_price || p.target_price}
                     </span>
                   </div>
                 </div>

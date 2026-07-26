@@ -13,6 +13,7 @@ class ProductCreate(ProductBase):
 class Product(ProductBase):
     id: int
     image_url: Optional[str] = None
+    currency_symbol: Optional[str] = "Rs"
     initial_price: Optional[float] = None
     current_price: Optional[float] = None
     is_active: bool

@@ -119,7 +119,7 @@ export default function TrackPage() {
           {/* Target Price — optional */}
           <div className="input-group">
             <label>
-              Target Price ($) <span style={{ color: "var(--text-secondary)", fontWeight: 400 }}>(optional — get alerted when price drops below this)</span>
+              Target Price <span style={{ color: "var(--text-secondary)", fontWeight: 400 }}>(optional — get alerted when price drops below this)</span>
             </label>
             <div style={{ position: "relative" }}>
               <DollarSign

@@ -57,8 +57,8 @@ export default function ProductManager() {
                       {targetHit && <span className="target-badge">Target hit</span>}
                     </div>
                     <div style={{ display: "flex", gap: "1.5rem", marginTop: "0.5rem", flexWrap: "wrap" }}>
-                      <p style={{ margin: 0 }}>Starting: <strong>${p.initial_price || "..."}</strong></p>
-                      {p.target_price && <p style={{ margin: 0 }}>Target: <strong>${p.target_price}</strong></p>}
+                      <p style={{ margin: 0 }}>Starting: <strong>{p.currency_symbol || "Rs"}{p.initial_price || "..."}</strong></p>
+                      {p.target_price && <p style={{ margin: 0 }}>Target: <strong>{p.currency_symbol || "Rs"}{p.target_price}</strong></p>}
                     </div>
                     {progress != null && (
                       <div className="progress-track" aria-hidden="true">
@@ -70,7 +70,7 @@ export default function ProductManager() {
                     </a>
                   </div>
                   <div className="price-tag" style={{ color: priceColor }}>
-                    ${p.current_price || "..."}
+                    {p.currency_symbol || "Rs"}{p.current_price || "..."}
                   </div>
                 </div>
               );

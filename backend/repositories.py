@@ -59,6 +59,7 @@ class ProductRepository:
             url=product_data.url,
             title=resolved_title,
             image_url=scraped.get("image_url"),
+            currency_symbol=scraped.get("currency_symbol", "Rs"),
             target_price=product_data.target_price,
             initial_price=initial_price,
             current_price=initial_price,
