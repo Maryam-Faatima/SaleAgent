@@ -214,58 +214,45 @@ export default function GetAppPage() {
           </div>
 
           <div className="steps-timeline">
-            {steps.map((step, idx) => {
-              const Icon = step.icon;
-              return (
-                <div key={step.number} className="timeline-step">
-                  <div className="timeline-step-left">
-                    <div className="timeline-icon-wrap">
-                      <Icon size={20} />
-                    </div>
-                    {idx < steps.length - 1 && <div className="timeline-connector" />}
-                  </div>
-                  <div className="timeline-step-body">
-                    <div className="timeline-step-num">{step.number}</div>
-                    <h3 className="timeline-step-title">{step.title}</h3>
-                    <p className="timeline-step-desc">{step.description}</p>
-
-                    {step.code && (
-                      <div className="code-block-wrapper">
-                        <pre className="code-block">{step.code}</pre>
-                        <button
-                          className="code-copy-btn"
-                          onClick={() => handleCopy(step.code, idx)}
-                          title="Copy to clipboard"
-                        >
-                          {copiedIdx === idx ? (
-                            <><CheckCircle size={14} /> Copied!</>
-                          ) : (
-                            "Copy"
-                          )}
-                        </button>
-                      </div>
-                    )}
-
-                    {step.links && (
-                      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.75rem" }}>
-                        {step.links.map((l) => (
-                          <a
-                            key={l.label}
-                            href={l.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-primary"
-                            style={{ fontSize: "0.85rem", padding: "0.5rem 1rem", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}
-                          >
-                            <Download size={14} /> {l.label}
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+            <div className="timeline-step">
+              <div className="timeline-step-left">
+                <div className="timeline-icon-wrap">
+                  <Download size={20} />
                 </div>
-              );
-            })}
+              </div>
+              <div className="timeline-step-body">
+                <div className="timeline-step-num">01</div>
+                <h3 className="timeline-step-title">Download Android APK</h3>
+                <p className="timeline-step-desc">
+                  Download the official SalePop Android app directly to your phone. It installs as a standalone application.
+                </p>
+                
+                <div style={{ marginTop: "1rem" }}>
+                  <a
+                    href="https://expo.dev/artifacts/eas/15j-hYCY5LrtKMkHLS1OnsetRgz6zeLHWLNPg-TEB8c.apk"
+                    className="btn-primary"
+                    style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1.5rem", fontSize: "1rem" }}
+                  >
+                    <Download size={18} /> Download APK Now
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div className="timeline-step">
+              <div className="timeline-step-left">
+                <div className="timeline-icon-wrap">
+                  <Smartphone size={20} />
+                </div>
+              </div>
+              <div className="timeline-step-body">
+                <div className="timeline-step-num">02</div>
+                <h3 className="timeline-step-title">Install & Login</h3>
+                <p className="timeline-step-desc">
+                  Once downloaded, tap the APK file in your notifications or Downloads folder to install. Open the app and log in to sync your account!
+                </p>
+              </div>
+            </div>
           </div>
 
           {/* Requirements box */}

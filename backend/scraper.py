@@ -20,11 +20,12 @@ async def scrape_product_data(url: str) -> dict:
     then fallback HTML selectors.
     """
     headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/124.0.0.0 Safari/537.36"
-        )
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Accept-Encoding": "gzip, deflate, br",
+        "Connection": "keep-alive",
+        "Upgrade-Insecure-Requests": "1"
     }
     result = {"price": None, "title": None, "image_url": None, "currency_symbol": None}
 
@@ -40,6 +41,15 @@ async def scrape_product_data(url: str) -> dict:
     }
 
     try:
+        def parse_price(val):
+            if isinstance(val, (int, float)):
+                return float(val)
+            cleaned = str(val).replace(",", "").strip()
+            match = re.search(r'\d+(\.\d+)?', cleaned)
+            if match:
+                return float(match.group())
+            raise ValueError(f"Could not parse {val}")
+
         async with httpx.AsyncClient(follow_redirects=True) as client:
             response = await client.get(url, headers=headers, timeout=15.0)
             response.raise_for_status()
@@ -80,8 +90,8 @@ async def scrape_product_data(url: str) -> dict:
             meta_price = soup.find("meta", property="product:price:amount")
             if meta_price and meta_price.get("content"):
                 try:
-                    result["price"] = float(meta_price["content"])
-                except (ValueError, TypeError):
+                    result["price"] = parse_price(meta_price["content"])
+                except Exception:
                     pass
 
             # Strategy 2: og:price meta tag
@@ -89,8 +99,8 @@ async def scrape_product_data(url: str) -> dict:
                 meta_og = soup.find("meta", property="og:price:amount")
                 if meta_og and meta_og.get("content"):
                     try:
-                        result["price"] = float(meta_og["content"])
-                    except (ValueError, TypeError):
+                        result["price"] = parse_price(meta_og["content"])
+                    except Exception:
                         pass
 
             # Strategy 3: JSON-LD structured data
@@ -120,14 +130,14 @@ async def scrape_product_data(url: str) -> dict:
                                 if curr and isinstance(curr, str):
                                     result["currency_symbol"] = CURRENCY_SYMBOL_MAP.get(curr.upper(), curr)
                                 if price:
-                                    result["price"] = float(price)
+                                    result["price"] = parse_price(price)
                             elif isinstance(offers, list) and offers:
                                 price = offers[0].get("price")
                                 curr = offers[0].get("priceCurrency")
                                 if curr and isinstance(curr, str):
                                     result["currency_symbol"] = CURRENCY_SYMBOL_MAP.get(curr.upper(), curr)
                                 if price:
-                                    result["price"] = float(price)
+                                    result["price"] = parse_price(price)
                     except Exception:
                         pass
 

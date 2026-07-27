@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TextInput, Pressable, SafeAreaView, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, TextInput, Pressable, SafeAreaView, ScrollView, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { theme } from '../constants/theme';
 import { login, signup, forgotPassword } from '../services/api';
 import { Eye, EyeOff, ShoppingBag, ArrowLeft, CheckCircle } from 'lucide-react-native';
@@ -59,7 +59,8 @@ export function AuthScreen({ onAuthenticated }) {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {/* Header Branding */}
         <View style={styles.header}>
           <View style={styles.logoBadge}>
@@ -201,6 +202,7 @@ export function AuthScreen({ onAuthenticated }) {
           )}
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
