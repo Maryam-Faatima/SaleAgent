@@ -9,156 +9,256 @@ import json
 import re
 
 
-async def scrape_product_data(url: str) -> dict:
-    """
-    Scrapes a product page and returns a dict with:
-      - price (float | None)
-      - title (str | None)
-      - image_url (str | None)
+CURRENCY_SYMBOL_MAP = {
+    "INR": "₹",
+    "USD": "$",
+    "EUR": "€",
+    "GBP": "£",
+    "PKR": "Rs",
+    "AED": "AED",
+    "CAD": "CA$",
+    "AUD": "AU$",
+}
 
-    Tries Open Graph meta tags first, then JSON-LD structured data,
-    then fallback HTML selectors.
-    """
+
+def _guess_currency_from_url(url: str) -> str:
+    url_lower = url.lower()
+    if any(d in url_lower for d in ["daraz.pk", ".pk/", "pk.", "olx.com.pk", "symbios.pk", "audionic.pk"]):
+        return "Rs"
+    elif any(d in url_lower for d in ["amazon.in", "flipkart.com", "myntra.com"]):
+        return "₹"
+    elif "amazon.com" in url_lower:
+        return "$"
+    return "Rs"  # default
+
+
+def _parse_price(val) -> float:
+    """Robustly parse a price value that may be int, float, or string like '1,299'."""
+    if isinstance(val, (int, float)):
+        return float(val)
+    cleaned = str(val).replace(",", "").strip()
+    match = re.search(r'\d+(\.\d+)?', cleaned)
+    if match:
+        return float(match.group())
+    raise ValueError(f"Could not parse price: {val!r}")
+
+
+def _clean_image_url(raw_url) -> str | None:
+    if not raw_url:
+        return None
+    if isinstance(raw_url, dict):
+        raw_url = raw_url.get("url") or raw_url.get("contentUrl")
+    if isinstance(raw_url, list) and raw_url:
+        raw_url = raw_url[0]
+    if isinstance(raw_url, dict):
+        raw_url = raw_url.get("url") or raw_url.get("contentUrl")
+    if not isinstance(raw_url, str):
+        return None
+    url_str = raw_url.strip()
+    if url_str.startswith("//"):
+        url_str = "https:" + url_str
+    elif url_str.startswith("http://"):
+        url_str = "https://" + url_str[7:]
+    elif not url_str.startswith("http://") and not url_str.startswith("https://"):
+        return None
+    return url_str
+
+
+def _extract_from_soup(soup: BeautifulSoup, url: str) -> dict:
+    """Extract price, title, image_url, currency_symbol from a parsed BeautifulSoup object."""
+    result = {"price": None, "title": None, "image_url": None, "currency_symbol": None}
+
+    # ── Currency ───────────────────────────────────────────────────────────────
+    meta_curr = (
+        soup.find("meta", property="product:price:currency")
+        or soup.find("meta", property="og:price:currency")
+    )
+    if meta_curr and meta_curr.get("content"):
+        result["currency_symbol"] = CURRENCY_SYMBOL_MAP.get(
+            meta_curr["content"].strip().upper(), meta_curr["content"].strip()
+        )
+
+    # ── Title ──────────────────────────────────────────────────────────────────
+    og_title = soup.find("meta", property="og:title")
+    if og_title and og_title.get("content"):
+        result["title"] = og_title["content"].strip()
+    if not result["title"]:
+        tag = soup.find("title")
+        if tag and tag.text:
+            result["title"] = tag.text.strip()
+
+    # ── Image ──────────────────────────────────────────────────────────────────
+    og_image = soup.find("meta", property="og:image")
+    if og_image and og_image.get("content"):
+        result["image_url"] = _clean_image_url(og_image["content"])
+    if not result["image_url"]:
+        tw_image = soup.find("meta", {"name": "twitter:image"})
+        if tw_image and tw_image.get("content"):
+            result["image_url"] = _clean_image_url(tw_image["content"])
+
+    # ── Price ─ Strategy 1: OG meta ───────────────────────────────────────────
+    meta_price = soup.find("meta", property="product:price:amount")
+    if meta_price and meta_price.get("content"):
+        try:
+            result["price"] = _parse_price(meta_price["content"])
+        except Exception:
+            pass
+
+    if result["price"] is None:
+        meta_og = soup.find("meta", property="og:price:amount")
+        if meta_og and meta_og.get("content"):
+            try:
+                result["price"] = _parse_price(meta_og["content"])
+            except Exception:
+                pass
+
+    # ── Strategy 2: JSON-LD ────────────────────────────────────────────────────
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            data = json.loads(script.string or "")
+            items = data if isinstance(data, list) else [data]
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                if not result["image_url"]:
+                    ld_img = item.get("image")
+                    result["image_url"] = _clean_image_url(ld_img)
+                if not result["title"]:
+                    result["title"] = item.get("name") or item.get("title")
+                offers = item.get("offers", {})
+                offer = offers if isinstance(offers, dict) else (offers[0] if isinstance(offers, list) and offers else {})
+                curr = offer.get("priceCurrency")
+                price = offer.get("price")
+                if curr and not result["currency_symbol"]:
+                    result["currency_symbol"] = CURRENCY_SYMBOL_MAP.get(curr.upper(), curr)
+                if price and result["price"] is None:
+                    try:
+                        result["price"] = _parse_price(price)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+    # ── Price ─ Strategy 3: Common HTML selectors ──────────────────────────────
+    if result["price"] is None:
+        price_selectors = [
+            {"class": re.compile(r'pdp-price|product-price|offer-price|selling-price|price-box|finalPrice', re.I)},
+            {"id": re.compile(r'price|pdpPrice', re.I)},
+            {"itemprop": "price"},
+        ]
+        for sel in price_selectors:
+            el = soup.find(attrs=sel)
+            if el:
+                text = el.get("content") or el.get_text(strip=True)
+                try:
+                    result["price"] = _parse_price(text)
+                    break
+                except Exception:
+                    pass
+
+    # ── Currency fallback ──────────────────────────────────────────────────────
+    if not result["currency_symbol"]:
+        result["currency_symbol"] = _guess_currency_from_url(url)
+
+    return result
+
+
+async def _scrape_with_playwright(url: str) -> dict:
+    """Use headless Chromium to render JS-heavy pages and extract data."""
+    import os
+    from playwright.async_api import async_playwright
+
+    result = {"price": None, "title": None, "image_url": None, "currency_symbol": None}
+
+    # Find the Chrome executable (full Chrome, not headless-shell)
+    chrome_exe = os.path.join(
+        os.environ.get("LOCALAPPDATA", ""),
+        "ms-playwright", "chromium-1228", "chrome-win64", "chrome.exe"
+    )
+
+    try:
+        async with async_playwright() as p:
+            launch_kwargs = dict(
+                headless=True,
+                args=["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+            )
+            if os.path.exists(chrome_exe):
+                launch_kwargs["executable_path"] = chrome_exe
+
+            browser = await p.chromium.launch(**launch_kwargs)
+            context = await browser.new_context(
+                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                viewport={"width": 1280, "height": 800},
+            )
+            page = await context.new_page()
+            # Block images/fonts/stylesheets to speed up loading
+            await page.route("**/*.{png,jpg,jpeg,gif,svg,ico,woff,woff2,ttf,css}", lambda r: r.abort())
+            await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            # Wait a bit for JS to populate price data
+            await page.wait_for_timeout(3000)
+            html = await page.content()
+            await browser.close()
+
+            soup = BeautifulSoup(html, "html.parser")
+            result = _extract_from_soup(soup, url)
+            print(f"[Scraper][Playwright] price={result['price']} image={'yes' if result['image_url'] else 'no'} title={result['title']}")
+    except Exception as e:
+        print(f"[Scraper][Playwright] Error: {e!r}")
+    return result
+
+
+async def _scrape_with_httpx(url: str) -> dict:
+    """Fast HTTP-only scrape — works for server-side rendered pages."""
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
         "Accept-Encoding": "gzip, deflate, br",
         "Connection": "keep-alive",
-        "Upgrade-Insecure-Requests": "1"
+        "Upgrade-Insecure-Requests": "1",
     }
     result = {"price": None, "title": None, "image_url": None, "currency_symbol": None}
-
-    CURRENCY_SYMBOL_MAP = {
-        "INR": "₹",
-        "USD": "$",
-        "EUR": "€",
-        "GBP": "£",
-        "PKR": "Rs",
-        "AED": "AED",
-        "CAD": "CA$",
-        "AUD": "AU$",
-    }
-
     try:
-        def parse_price(val):
-            if isinstance(val, (int, float)):
-                return float(val)
-            cleaned = str(val).replace(",", "").strip()
-            match = re.search(r'\d+(\.\d+)?', cleaned)
-            if match:
-                return float(match.group())
-            raise ValueError(f"Could not parse {val}")
-
         async with httpx.AsyncClient(follow_redirects=True) as client:
             response = await client.get(url, headers=headers, timeout=15.0)
             response.raise_for_status()
             soup = BeautifulSoup(response.content, "html.parser")
-
-            # ── Currency Detection ──────────────────────────────────────────────
-            meta_curr = soup.find("meta", property="product:price:currency") or soup.find("meta", property="og:price:currency")
-            if meta_curr and meta_curr.get("content"):
-                curr_code = meta_curr["content"].strip().upper()
-                result["currency_symbol"] = CURRENCY_SYMBOL_MAP.get(curr_code, curr_code)
-
-            # ── Title ──────────────────────────────────────────────────────────
-            # 1. og:title
-            og_title = soup.find("meta", property="og:title")
-            if og_title and og_title.get("content"):
-                result["title"] = og_title["content"].strip()
-
-            # 2. <title> tag fallback
-            if not result["title"]:
-                title_tag = soup.find("title")
-                if title_tag and title_tag.text:
-                    result["title"] = title_tag.text.strip()
-
-            # ── Image ──────────────────────────────────────────────────────────
-            # 1. og:image (highest quality, used by all major e-commerce sites)
-            og_image = soup.find("meta", property="og:image")
-            if og_image and og_image.get("content"):
-                result["image_url"] = og_image["content"].strip()
-
-            # 2. twitter:image fallback
-            if not result["image_url"]:
-                tw_image = soup.find("meta", {"name": "twitter:image"})
-                if tw_image and tw_image.get("content"):
-                    result["image_url"] = tw_image["content"].strip()
-
-            # ── Price ──────────────────────────────────────────────────────────
-            # Strategy 1: Open Graph product price meta tag
-            meta_price = soup.find("meta", property="product:price:amount")
-            if meta_price and meta_price.get("content"):
-                try:
-                    result["price"] = parse_price(meta_price["content"])
-                except Exception:
-                    pass
-
-            # Strategy 2: og:price meta tag
-            if result["price"] is None:
-                meta_og = soup.find("meta", property="og:price:amount")
-                if meta_og and meta_og.get("content"):
-                    try:
-                        result["price"] = parse_price(meta_og["content"])
-                    except Exception:
-                        pass
-
-            # Strategy 3: JSON-LD structured data
-            if result["price"] is None:
-                scripts = soup.find_all("script", type="application/ld+json")
-                for script in scripts:
-                    try:
-                        data = json.loads(script.string or "")
-                        if isinstance(data, dict):
-                            # Grab image from JSON-LD if not found yet
-                            if not result["image_url"]:
-                                ld_image = data.get("image")
-                                if isinstance(ld_image, str):
-                                    result["image_url"] = ld_image
-                                elif isinstance(ld_image, list) and ld_image:
-                                    result["image_url"] = ld_image[0]
-
-                            # Grab title from JSON-LD if not found yet
-                            if not result["title"]:
-                                result["title"] = data.get("name") or data.get("title")
-
-                            # Grab price & currency
-                            offers = data.get("offers", {})
-                            if isinstance(offers, dict):
-                                price = offers.get("price")
-                                curr = offers.get("priceCurrency")
-                                if curr and isinstance(curr, str):
-                                    result["currency_symbol"] = CURRENCY_SYMBOL_MAP.get(curr.upper(), curr)
-                                if price:
-                                    result["price"] = parse_price(price)
-                            elif isinstance(offers, list) and offers:
-                                price = offers[0].get("price")
-                                curr = offers[0].get("priceCurrency")
-                                if curr and isinstance(curr, str):
-                                    result["currency_symbol"] = CURRENCY_SYMBOL_MAP.get(curr.upper(), curr)
-                                if price:
-                                    result["price"] = parse_price(price)
-                    except Exception:
-                        pass
-
-            # Domain-specific fallbacks — only if no currency was detected from
-            # structured data (meta tags or JSON-LD)
-            if not result["currency_symbol"]:
-                url_lower = url.lower()
-                if any(d in url_lower for d in ["daraz.pk", ".pk/", "pk.", "olx.com.pk"]):
-                    result["currency_symbol"] = "Rs"
-                elif any(d in url_lower for d in ["amazon.in", "flipkart.com", "myntra.com", ".in/"]):
-                    result["currency_symbol"] = "₹"
-                elif "amazon.com" in url_lower:
-                    result["currency_symbol"] = "$"
-                else:
-                    result["currency_symbol"] = "Rs"  # default for unrecognized sites
-
-            return result
-
+            result = _extract_from_soup(soup, url)
+            print(f"[Scraper][httpx] price={result['price']} image={'yes' if result['image_url'] else 'no'} title={result['title']}")
     except Exception as e:
-        print(f"[Scraper] Error scraping {url}: {e}")
-        return result
+        print(f"[Scraper][httpx] Error: {e}")
+    return result
+
+
+async def scrape_product_data(url: str) -> dict:
+    """
+    Scrapes a product page using a two-stage approach:
+    1. Fast httpx scrape (works for SSR pages like Amazon)
+    2. If price/image missing, fall back to Playwright headless browser (for JS-rendered SPAs like Daraz)
+    """
+    # Stage 1: Try fast HTTP scrape
+    result = await _scrape_with_httpx(url)
+
+    # Stage 2: If we got no price OR no image, use Playwright
+    if result["price"] is None or not result["image_url"]:
+        print(f"[Scraper] httpx incomplete (price={result['price']}, image={bool(result['image_url'])}), trying Playwright...")
+        pw_result = await _scrape_with_playwright(url)
+
+        # Merge: take Playwright values where httpx failed
+        if result["price"] is None and pw_result["price"] is not None:
+            result["price"] = pw_result["price"]
+        if not result["image_url"] and pw_result["image_url"]:
+            result["image_url"] = pw_result["image_url"]
+        if not result["title"] and pw_result["title"]:
+            result["title"] = pw_result["title"]
+        if not result["currency_symbol"] and pw_result["currency_symbol"]:
+            result["currency_symbol"] = pw_result["currency_symbol"]
+
+    # Final currency fallback
+    if not result["currency_symbol"]:
+        result["currency_symbol"] = _guess_currency_from_url(url)
+
+    return result
 
 
 # Keep backward-compatible alias used by the scheduler
