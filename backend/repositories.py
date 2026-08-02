@@ -74,6 +74,17 @@ class ProductRepository:
     def get_by_user(self, user_id: int) -> List[models.Product]:
         return self.db.query(models.Product).filter(models.Product.user_id == user_id).all()
 
+    def delete(self, product_id: int, user_id: int) -> bool:
+        product = self.db.query(models.Product).filter(
+            models.Product.id == product_id,
+            models.Product.user_id == user_id
+        ).first()
+        if not product:
+            return False
+        self.db.delete(product)
+        self.db.commit()
+        return True
+
 class DiscountCodeRepository:
     def __init__(self, db: Session):
         self.db = db

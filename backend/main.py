@@ -108,6 +108,17 @@ async def track_product(
 def get_products(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     product_repo = ProductRepository(db)
     return product_repo.get_by_user(current_user.id)
+@app.delete("/products/{product_id}")
+
+def delete_product(
+    product_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    product_repo = ProductRepository(db)
+    if not product_repo.delete(product_id, current_user.id):
+        raise HTTPException(status_code=404, detail="Product not found")
+    return {"ok": True}
 
 @app.post("/discount_codes/", response_model=schemas.DiscountCode)
 def create_discount_code(
