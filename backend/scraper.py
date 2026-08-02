@@ -193,7 +193,7 @@ async def _scrape_with_playwright(url: str) -> dict:
             page = await context.new_page()
             # Block images/fonts/stylesheets to speed up loading
             await page.route("**/*.{png,jpg,jpeg,gif,svg,ico,woff,woff2,ttf,css}", lambda r: r.abort())
-            await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            await page.goto(url, wait_until="domcontentloaded", timeout=45000)
             # Wait a bit for JS to populate price data
             await page.wait_for_timeout(3000)
             html = await page.content()
