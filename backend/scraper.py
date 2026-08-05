@@ -139,22 +139,28 @@ def _extract_from_soup(soup: BeautifulSoup, url: str) -> dict:
         except Exception:
             pass
 
-    # ── Price ─ Strategy 3: Common HTML selectors ──────────────────────────────
+    # ── Price ─ Strategy 3: Common HTML & Shopify selectors ─────────────────────
     if result["price"] is None:
         price_selectors = [
-            {"class": re.compile(r'pdp-price|product-price|offer-price|selling-price|price-box|finalPrice', re.I)},
-            {"id": re.compile(r'price|pdpPrice', re.I)},
+            {"class": re.compile(r'price-item|pdp-price|product-price|product__price|offer-price|selling-price|price-box|finalPrice|price--regular|\bmoney\b', re.I)},
+            {"id": re.compile(r'price|pdpPrice|ProductPrice', re.I)},
             {"itemprop": "price"},
+            {"data-product-price": True},
         ]
         for sel in price_selectors:
-            el = soup.find(attrs=sel)
-            if el:
-                text = el.get("content") or el.get_text(strip=True)
-                try:
-                    result["price"] = _parse_price(text)
-                    break
-                except Exception:
-                    pass
+            elements = soup.find_all(attrs=sel)
+            for el in elements:
+                text = el.get("content") or el.get("data-product-price") or el.get_text(strip=True)
+                if text:
+                    try:
+                        parsed = _parse_price(text)
+                        if parsed > 0:
+                            result["price"] = parsed
+                            break
+                    except Exception:
+                        pass
+            if result["price"] is not None:
+                break
 
     # ── Currency fallback ──────────────────────────────────────────────────────
     if not result["currency_symbol"]:
@@ -288,7 +294,9 @@ async def scrape_price(url: str):
 async def check_prices(db: Session):
     """
     Runs on a schedule. Re-scrapes all active products.
-    Sends an email alert if the price drops to or below the user's target.
+    Sends an email & push alert if:
+    1. The price drops below the previous recorded current_price, OR
+    2. The price reaches or falls below the user's target_price.
     """
     products = db.query(models.Product).filter(models.Product.is_active == True).all()
 
@@ -297,33 +305,50 @@ async def check_prices(db: Session):
         if new_price is None:
             continue
 
-        price_dropped = product.current_price is None or new_price < product.current_price
+        prev_price = product.current_price
+        price_dropped = prev_price is not None and new_price < prev_price
         target_hit = product.target_price is not None and new_price <= product.target_price
 
-        # Only alert if: target was set AND price just hit or beat it
-        if price_dropped and target_hit:
-            user_email = product.user.email if product.user else None
-            notification_title = f"Price drop for {product.title}"
+        # Trigger notification if price dropped OR if target price was hit
+        if price_dropped or (prev_price is None and target_hit):
+            user_email = product.user.email if product.user and product.user.email else None
             sym = getattr(product, "currency_symbol", None) or "Rs"
-            notification_body = f"{product.title} is now {sym}{new_price:.2f}. Your target was {sym}{product.target_price:.2f}."
+            
+            if target_hit:
+                notification_title = f"🎯 Target Hit: {product.title}"
+                notification_body = f"Great news! {product.title} has reached your target price of {sym}{product.target_price:.2f}! Current price: {sym}{new_price:.2f}."
+            else:
+                notification_title = f"📉 Price Drop Alert: {product.title}"
+                notification_body = f"Price dropped from {sym}{prev_price:.2f} to {sym}{new_price:.2f} for {product.title}!"
+
             if user_email:
-                email_service.send_price_drop_alert(
-                    recipient_email=user_email,
-                    product_title=product.title,
-                    product_url=product.url,
-                    initial_price=product.initial_price,
-                    current_price=new_price,
-                    target_price=product.target_price,
-                    currency_symbol=sym,
-                )
+                try:
+                    email_service.send_price_drop_alert(
+                        recipient_email=user_email,
+                        product_title=product.title,
+                        product_url=product.url,
+                        initial_price=product.initial_price or prev_price or new_price,
+                        current_price=new_price,
+                        target_price=product.target_price or new_price,
+                        currency_symbol=sym,
+                    )
+                except Exception as e:
+                    print(f"[EmailService] Failed to send email to {user_email}: {e}")
 
-            notification_repo = NotificationRepository(db)
-            notification_repo.create(product.user_id, notification_title, notification_body)
+            try:
+                notification_repo = NotificationRepository(db)
+                notification_repo.create(product.user_id, notification_title, notification_body)
 
-            token_repo = DeviceTokenRepository(db)
-            tokens = token_repo.get_tokens_for_user(product.user_id)
-            send_push_notifications(tokens, notification_title, notification_body)
+                token_repo = DeviceTokenRepository(db)
+                tokens = token_repo.get_tokens_for_user(product.user_id)
+                if tokens:
+                    send_push_notifications(tokens, notification_title, notification_body)
+            except Exception as e:
+                print(f"[NotificationService] Failed to save/send notification: {e}")
 
-        # Always update the stored price
+        # Always update current_price in database
+        if product.current_price is None:
+            product.initial_price = new_price
         product.current_price = new_price
         db.commit()
+
