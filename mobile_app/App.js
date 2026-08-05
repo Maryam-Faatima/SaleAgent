@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { SafeAreaView, StyleSheet, View, Text, ActivityIndicator, Alert } from "react-native";
+import { SafeAreaView, StyleSheet, View, Text, ActivityIndicator, Alert, Platform } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as SecureStore from "expo-secure-store";
 import * as Notifications from "expo-notifications";
@@ -39,6 +39,15 @@ Notifications.setNotificationHandler({
 
 async function registerForPushNotificationsAsync() {
   if (!Device.isDevice) return null;
+
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "Default",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: "#8E54E9",
+    });
+  }
 
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
   let finalStatus = existingStatus;

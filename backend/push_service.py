@@ -15,6 +15,7 @@ def send_push_notifications(tokens: list[str], title: str, body: str) -> bool:
             "title": title,
             "body": body,
             "priority": "high",
+            "channelId": "default",
         }
         for token in tokens
     ]
