@@ -229,7 +229,7 @@ export default function GetAppPage() {
                 
                 <div style={{ marginTop: "1rem" }}>
                   <a
-                    href="https://expo.dev/artifacts/eas/15j-hYCY5LrtKMkHLS1OnsetRgz6zeLHWLNPg-TEB8c.apk"
+                    href="https://expo.dev/artifacts/eas/P0S7K15DaMPdDQL6eMVXGHQCUF41e6iVt6vYUvcd1mc.apk"
                     className="btn-primary"
                     style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", padding: "0.75rem 1.5rem", fontSize: "1rem" }}
                   >

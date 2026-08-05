@@ -164,37 +164,54 @@ def _extract_from_soup(soup: BeautifulSoup, url: str) -> dict:
 
 
 async def _scrape_with_playwright(url: str) -> dict:
-    """Use headless Chromium to render JS-heavy pages and extract data."""
+    """Use headless Chromium to render JS-heavy pages and extract data.
+    Works on both Linux (Render) and Windows (local dev).
+    """
     import os
     from playwright.async_api import async_playwright
 
     result = {"price": None, "title": None, "image_url": None, "currency_symbol": None}
 
-    # Find the Chrome executable (full Chrome, not headless-shell)
-    chrome_exe = os.path.join(
-        os.environ.get("LOCALAPPDATA", ""),
-        "ms-playwright", "chromium-1228", "chrome-win64", "chrome.exe"
+    # On Windows (local dev), point to the downloaded Chrome binary.
+    # On Linux (Render), playwright install puts browsers in the default location
+    # and no explicit executable_path is needed.
+    launch_kwargs: dict = dict(
+        headless=True,
+        args=[
+            "--no-sandbox",
+            "--disable-setuid-sandbox",
+            "--disable-dev-shm-usage",
+            "--disable-gpu",
+            "--single-process",
+        ],
     )
+
+    if os.name == "nt":  # Windows
+        # Try headless-shell first, then fall back to full Chrome
+        headless_exe = os.path.join(
+            os.environ.get("LOCALAPPDATA", ""),
+            "ms-playwright", "chromium_headless_shell-1228",
+            "chrome-headless-shell-win64", "chrome-headless-shell.exe"
+        )
+        chrome_exe = os.path.join(
+            os.environ.get("LOCALAPPDATA", ""),
+            "ms-playwright", "chromium-1228", "chrome-win64", "chrome.exe"
+        )
+        exe = headless_exe if os.path.exists(headless_exe) else (chrome_exe if os.path.exists(chrome_exe) else None)
+        if exe:
+            launch_kwargs["executable_path"] = exe
 
     try:
         async with async_playwright() as p:
-            launch_kwargs = dict(
-                headless=True,
-                args=["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
-            )
-            if os.path.exists(chrome_exe):
-                launch_kwargs["executable_path"] = chrome_exe
-
             browser = await p.chromium.launch(**launch_kwargs)
             context = await browser.new_context(
                 user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
                 viewport={"width": 1280, "height": 800},
             )
             page = await context.new_page()
-            # Block images/fonts/stylesheets to speed up loading
+            # Block heavy resources to speed up loading
             await page.route("**/*.{png,jpg,jpeg,gif,svg,ico,woff,woff2,ttf,css}", lambda r: r.abort())
             await page.goto(url, wait_until="domcontentloaded", timeout=45000)
-            # Wait a bit for JS to populate price data
             await page.wait_for_timeout(3000)
             html = await page.content()
             await browser.close()
