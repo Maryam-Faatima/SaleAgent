@@ -62,12 +62,10 @@ async function registerForPushNotificationsAsync() {
   const projectId =
     Constants?.expoConfig?.extra?.eas?.projectId ||
     Constants?.easConfig?.projectId ||
-    null;
+    "954ea80b-c521-4fab-8310-68e2ba9f483e";
 
   try {
-    const tokenResponse = projectId
-      ? await Notifications.getExpoPushTokenAsync({ projectId })
-      : await Notifications.getExpoPushTokenAsync();
+    const tokenResponse = await Notifications.getExpoPushTokenAsync({ projectId });
     return tokenResponse.data;
   } catch (error) {
     console.log("Push token registration skipped:", error?.message || error);

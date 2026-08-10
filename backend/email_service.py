@@ -1,48 +1,70 @@
 import os
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 import requests
 
 # ─── Configuration ──────────────────────────────────────────────────────────
-# Sign up free at https://resend.com → API Keys → Create Key
-# Add RESEND_API_KEY as an environment variable on Render.
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
-
-# The "From" address. With Resend's free tier you can use:
-#   "onboarding@resend.dev"  (works immediately, no domain needed)
-# Once you add your own domain, change this to e.g. "SaleAgent <alerts@yourdomain.com>"
-SENDER_ADDRESS = "SaleAgent <onboarding@resend.dev>"
+SMTP_HOST = os.environ.get("SMTP_HOST", os.environ.get("SMTP_SERVER", "smtp.gmail.com"))
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER = os.environ.get("SMTP_USER", os.environ.get("GMAIL_USER", ""))
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", os.environ.get("GMAIL_APP_PASSWORD", ""))
+SENDER_ADDRESS = os.environ.get("SENDER_ADDRESS", "SaleAgent <onboarding@resend.dev>")
 
 
 class EmailService:
-    """Sends transactional emails via Resend's HTTPS API (no SMTP needed)."""
+    """Sends transactional emails via Resend HTTPS API or standard SMTP (Gmail)."""
 
     def _send(self, to: str, subject: str, html: str) -> bool:
-        if not RESEND_API_KEY:
-            print("[EmailService] ERROR: RESEND_API_KEY env var is not set.")
-            return False
-        try:
-            response = requests.post(
-                "https://api.resend.com/emails",
-                headers={
-                    "Authorization": f"Bearer {RESEND_API_KEY}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "from": SENDER_ADDRESS,
-                    "to": [to],
-                    "subject": subject,
-                    "html": html,
-                },
-                timeout=10,
-            )
-            if response.status_code == 200 or response.status_code == 201:
-                print(f"[EmailService] Email sent to {to} ✓")
+        # Strategy 1: Try Resend HTTPS API if key is present
+        if RESEND_API_KEY:
+            try:
+                response = requests.post(
+                    "https://api.resend.com/emails",
+                    headers={
+                        "Authorization": f"Bearer {RESEND_API_KEY}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "from": SENDER_ADDRESS,
+                        "to": [to],
+                        "subject": subject,
+                        "html": html,
+                    },
+                    timeout=10,
+                )
+                if response.status_code in (200, 201):
+                    print(f"[EmailService][Resend] Email sent to {to} ✓")
+                    return True
+                else:
+                    print(f"[EmailService][Resend] Error {response.status_code}: {response.text}")
+            except Exception as e:
+                print(f"[EmailService][Resend] Exception: {e}")
+
+        # Strategy 2: Try SMTP (Gmail or custom server) if credentials present
+        if SMTP_USER and SMTP_PASSWORD:
+            try:
+                msg = MIMEMultipart("alternative")
+                msg["Subject"] = subject
+                msg["From"] = SMTP_USER
+                msg["To"] = to
+                msg.attach(MIMEText(html, "html"))
+
+                with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+                    server.starttls()
+                    server.login(SMTP_USER, SMTP_PASSWORD)
+                    server.sendmail(SMTP_USER, [to], msg.as_string())
+                print(f"[EmailService][SMTP] Email sent to {to} ✓")
                 return True
-            else:
-                print(f"[EmailService] Resend error {response.status_code}: {response.text}")
-                return False
-        except Exception as e:
-            print(f"[EmailService] Failed to send email: {e}")
-            return False
+            except Exception as e:
+                print(f"[EmailService][SMTP] Exception: {e}")
+
+        print(
+            "[EmailService] WARNING: No email service configured. "
+            "Please add RESEND_API_KEY or (SMTP_USER & SMTP_PASSWORD) to Render environment variables."
+        )
+        return False
 
     # ─── Price Drop Alert ────────────────────────────────────────────────────
 
