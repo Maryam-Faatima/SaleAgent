@@ -65,7 +65,9 @@ def _clean_image_url(raw_url) -> str | None:
 
 
 def _extract_from_soup(soup: BeautifulSoup, url: str) -> dict:
-    """Extract price, title, image_url, currency_symbol from a parsed BeautifulSoup object."""
+    """Extract price, title, image_url, currency_symbol from a parsed BeautifulSoup object.
+    Supports: OG meta, JSON-LD, Shopify JS meta, WooCommerce, HTML selectors, script regex.
+    """
     result = {"price": None, "title": None, "image_url": None, "currency_symbol": None}
 
     # ── Currency ───────────────────────────────────────────────────────────────
@@ -96,7 +98,7 @@ def _extract_from_soup(soup: BeautifulSoup, url: str) -> dict:
         if tw_image and tw_image.get("content"):
             result["image_url"] = _clean_image_url(tw_image["content"])
 
-    # ── Price ─ Strategy 1: OG meta ───────────────────────────────────────────
+    # ── Price ─ Strategy 1: OG / Open Graph meta ──────────────────────────────
     meta_price = soup.find("meta", property="product:price:amount")
     if meta_price and meta_price.get("content"):
         try:
@@ -112,7 +114,7 @@ def _extract_from_soup(soup: BeautifulSoup, url: str) -> dict:
             except Exception:
                 pass
 
-    # ── Strategy 2: JSON-LD ────────────────────────────────────────────────────
+    # ── Price ─ Strategy 2: JSON-LD structured data ───────────────────────────
     for script in soup.find_all("script", type="application/ld+json"):
         try:
             data = json.loads(script.string or "")
@@ -139,18 +141,68 @@ def _extract_from_soup(soup: BeautifulSoup, url: str) -> dict:
         except Exception:
             pass
 
-    # ── Price ─ Strategy 3: Common HTML & Shopify selectors ─────────────────────
+    # ── Price ─ Strategy 3: Shopify embedded JS product data ─────────────────
+    # Shopify sites embed data in: var meta = {"product": {"price": X}} or
+    # window.ShopifyAnalytics / window.meta / __st = {p: X}
+    if result["price"] is None:
+        for script in soup.find_all("script"):
+            text = script.string or ""
+            if not text or len(text) > 200000:
+                continue
+
+            # Pattern: "price": 5500 or "price":5500 or price: 550000 (in cents)
+            # Shopify stores price in cents, e.g. 550000 = Rs 5500
+            shopify_patterns = [
+                # var meta = {..., "price": 550000, ...}
+                (r'"price"\s*:\s*(\d+)', 100),   # price in cents (divide by 100)
+                (r"'price'\s*:\s*(\d+)", 100),
+                # var meta = {..., "price_min": 550000, ...}
+                (r'"price_min"\s*:\s*(\d+)', 100),
+                # window.__PRODUCT_PRICE__ = 5500
+                (r'__PRODUCT_PRICE__\s*=\s*([0-9,.]+)', 1),
+                # data-price="5500"
+            ]
+
+            for pattern, divisor in shopify_patterns:
+                matches = re.findall(pattern, text)
+                for m in matches:
+                    try:
+                        val = float(str(m).replace(",", ""))
+                        # Shopify prices in cents are usually > 100 * expected price
+                        # Only divide if value looks like cents (>= 10000 for a Rs 100 item)
+                        if divisor == 100 and val >= 100:
+                            price = val / 100
+                        else:
+                            price = val
+                        # Sanity check: price should be reasonable (Rs 1 to Rs 10,000,000)
+                        if 1 <= price <= 10_000_000:
+                            result["price"] = price
+                            break
+                    except Exception:
+                        continue
+                if result["price"] is not None:
+                    break
+            if result["price"] is not None:
+                break
+
+    # ── Price ─ Strategy 4: Common HTML & Shopify CSS selectors ──────────────
     if result["price"] is None:
         price_selectors = [
-            {"class": re.compile(r'price-item|pdp-price|product-price|product__price|offer-price|selling-price|price-box|finalPrice|price--regular|\bmoney\b', re.I)},
-            {"id": re.compile(r'price|pdpPrice|ProductPrice', re.I)},
+            {"class": re.compile(r'price-item|pdp-price|product-price|product__price|offer-price|selling-price|price-box|finalPrice|price--regular|price--sale|\bmoney\b|woocommerce-Price-amount|product_price|current-price|sale-price', re.I)},
+            {"id": re.compile(r'^price$|pdpPrice|ProductPrice|product-price', re.I)},
             {"itemprop": "price"},
             {"data-product-price": True},
+            {"data-price": True},
         ]
         for sel in price_selectors:
             elements = soup.find_all(attrs=sel)
             for el in elements:
-                text = el.get("content") or el.get("data-product-price") or el.get_text(strip=True)
+                text = (
+                    el.get("content")
+                    or el.get("data-product-price")
+                    or el.get("data-price")
+                    or el.get_text(strip=True)
+                )
                 if text:
                     try:
                         parsed = _parse_price(text)
@@ -162,11 +214,35 @@ def _extract_from_soup(soup: BeautifulSoup, url: str) -> dict:
             if result["price"] is not None:
                 break
 
+    # ── Price ─ Strategy 5: Regex scan across all script tags ─────────────────
+    # Last resort: look for any price-like pattern in inline script text
+    if result["price"] is None:
+        for script in soup.find_all("script"):
+            text = script.string or ""
+            if not text or len(text) > 50000:
+                continue
+            # Look for patterns like "currentPrice":1299, "salePrice":"1,299", etc.
+            matches = re.findall(
+                r'(?:currentPrice|salePrice|discountedPrice|finalPrice|sellingPrice|regular_price|sale_price)["\']?\s*[:=]\s*["\']?\s*([\d,]+(?:\.\d+)?)',
+                text, re.I
+            )
+            for m in matches:
+                try:
+                    val = _parse_price(m)
+                    if 1 <= val <= 10_000_000:
+                        result["price"] = val
+                        break
+                except Exception:
+                    continue
+            if result["price"] is not None:
+                break
+
     # ── Currency fallback ──────────────────────────────────────────────────────
     if not result["currency_symbol"]:
         result["currency_symbol"] = _guess_currency_from_url(url)
 
     return result
+
 
 
 async def _scrape_with_playwright(url: str) -> dict:

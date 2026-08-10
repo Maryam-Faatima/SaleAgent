@@ -1,0 +1,6 @@
+{
+  "price": 5500.0,
+  "title": "Women \"SHIRLEY\" Elegant Fancy Evening Clutch",
+  "image_url": "https://unze.com.pk/cdn/shop/files/bg9375_fe32c287-f6d5-474a-9b56-ad6db766753c_1200x1200.jpg?v=1773719520",
+  "currency_symbol": "Rs"
+}
