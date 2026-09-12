@@ -12,11 +12,14 @@ SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL")
 if not SQLALCHEMY_DATABASE_URL:
     SQLALCHEMY_DATABASE_URL = "sqlite:///./saleagent.db"
 
+is_sqlite = SQLALCHEMY_DATABASE_URL.startswith("sqlite")
+connect_args = {"check_same_thread": False} if is_sqlite else {"connect_timeout": 5}
+
 try:
-    engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"connect_timeout": 5})
+    engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args=connect_args)
     with engine.connect() as conn:
         pass
-    print("[Database] Successfully connected to PostgreSQL database.")
+    print("[Database] Successfully connected to database.")
 except Exception as e:
     print(f"[Database] Remote DB connection failed ({e}). Using local SQLite database.")
     SQLALCHEMY_DATABASE_URL = "sqlite:///./saleagent.db"

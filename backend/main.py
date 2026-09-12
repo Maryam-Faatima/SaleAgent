@@ -15,16 +15,19 @@ models.Base.metadata.create_all(bind=engine)
 
 def _run_migrations():
     """Add new columns to existing tables without Alembic."""
-    from sqlalchemy import text
-    with engine.connect() as conn:
-        # Add image_url column if it doesn't exist (PostgreSQL supports IF NOT EXISTS)
-        conn.execute(text(
-            "ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url VARCHAR"
-        ))
-        conn.execute(text(
-            "ALTER TABLE products ADD COLUMN IF NOT EXISTS currency_symbol VARCHAR DEFAULT 'Rs'"
-        ))
-        conn.commit()
+    from sqlalchemy import text, inspect
+    try:
+        with engine.connect() as conn:
+            inspector = inspect(conn)
+            existing_columns = [col["name"] for col in inspector.get_columns("products")]
+            
+            if "image_url" not in existing_columns:
+                conn.execute(text("ALTER TABLE products ADD COLUMN image_url VARCHAR"))
+            if "currency_symbol" not in existing_columns:
+                conn.execute(text("ALTER TABLE products ADD COLUMN currency_symbol VARCHAR DEFAULT 'Rs'"))
+            conn.commit()
+    except Exception as e:
+        print(f"[Migration] Note during table migration: {e}")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
