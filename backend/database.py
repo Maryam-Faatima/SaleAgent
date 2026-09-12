@@ -1,19 +1,16 @@
 import os
+from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.ext.declarative import declarative_base
-from urllib.parse import quote_plus
 
-_DB_PASSWORD = quote_plus("I$b2311323*")
-_DB_USER = "postgres.bwnppiorbtihcgnipiuy"
-_DB_HOST = "aws-0-ap-southeast-2.pooler.supabase.com"
-_DB_PORT = "6543"
-_DB_NAME = "postgres"
+# Load environment variables from .env file
+load_dotenv()
 
-SQLALCHEMY_DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    f"postgresql://{_DB_USER}:{_DB_PASSWORD}@{_DB_HOST}:{_DB_PORT}/{_DB_NAME}"
-)
+# Read from DATABASE_URL env var, fallback to local SQLite if not configured
+SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL")
+if not SQLALCHEMY_DATABASE_URL:
+    SQLALCHEMY_DATABASE_URL = "sqlite:///./saleagent.db"
 
 try:
     engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args={"connect_timeout": 5})

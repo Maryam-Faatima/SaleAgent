@@ -47,3 +47,7 @@ yarn-error.log
 
 # Others
 .idea/
+.env
+.env.*
+*.env
+saleagent.db
