@@ -88,6 +88,23 @@ export default function Auth({ initialView = "login", onLogin, onBack }) {
           <p>
             Track your favorite items, save promo codes, and get instant notifications when prices hit your target.
           </p>
+
+          {/* 3D Floating Preview Showcase on Login / Signup */}
+          <div className="auth-3d-showcase" aria-hidden="true">
+            <div className="auth-3d-cube">
+              <span className="face front" />
+              <span className="face back" />
+              <span className="face right" />
+              <span className="face left" />
+              <span className="face top" />
+              <span className="face bottom" />
+            </div>
+            <div className="auth-3d-card">
+              <span className="auth-3d-badge">Live Alert</span>
+              <div className="auth-3d-title">Price dropped below target</div>
+              <div className="auth-3d-sub">Instant email &amp; mobile push</div>
+            </div>
+          </div>
         </div>
         <div className="hero-footer-text">
           © {new Date().getFullYear()} SalePop by Maryam Fatima. Premium design system.
@@ -96,7 +113,7 @@ export default function Auth({ initialView = "login", onLogin, onBack }) {
 
       {/* Right Form Pane */}
       <div className="auth-form-pane">
-        <div className="auth-card-wrapper">
+        <div className="auth-card-wrapper card-3d">
           {onBack && (
             <button
               onClick={onBack}

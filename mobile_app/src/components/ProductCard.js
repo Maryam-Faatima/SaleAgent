@@ -1,13 +1,16 @@
 import React from 'react';
-import { View, Text, StyleSheet, Image, Pressable, Linking, Modal } from 'react-native';
+import { View, Text, StyleSheet, Image, Pressable, Linking, Modal, TextInput } from 'react-native';
 import { theme } from '../constants/theme';
-import { ShoppingBag, CheckCircle, ExternalLink, Trash2, Folder } from 'lucide-react-native';
+import { ShoppingBag, CheckCircle, ExternalLink, Trash2, Folder, MoreVertical, FolderPlus, Check, X } from 'lucide-react-native';
 
-export function ProductCard({ product, onDelete, groups = [], onAssignGroup }) {
+export function ProductCard({ product, onDelete, groups = [], onAssignGroup, onCreateGroup }) {
   const [imgError, setImgError] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [groupPickerVisible, setGroupPickerVisible] = React.useState(false);
+  const [creatingGroup, setCreatingGroup] = React.useState(false);
+  const [newGroupName, setNewGroupName] = React.useState('');
+  const [savingGroup, setSavingGroup] = React.useState(false);
 
   const handleConfirmDelete = async () => {
     if (deleting) return;
@@ -58,15 +61,53 @@ export function ProductCard({ product, onDelete, groups = [], onAssignGroup }) {
   const safeProductUrl = getSafeHttpUrl(product.url);
   const symbol = product.currency_symbol || 'Rs';
 
+  const handleCreateAndAssign = async () => {
+    const trimmed = newGroupName.trim();
+    if (!trimmed || savingGroup || !onCreateGroup) return;
+    setSavingGroup(true);
+    try {
+      const created = await onCreateGroup(trimmed);
+      if (created && onAssignGroup) {
+        await onAssignGroup(product.id, created.id);
+      }
+      setNewGroupName('');
+      setCreatingGroup(false);
+      setGroupPickerVisible(false);
+    } finally {
+      setSavingGroup(false);
+    }
+  };
+
   return (
     <View style={[styles.card, isTargetHit && styles.cardTargetHit]}>
-      {/* Target Hit Badge */}
-      {isTargetHit && (
-        <View style={styles.targetBadge}>
-          <CheckCircle size={12} color="#FFFFFF" />
-          <Text style={styles.targetBadgeText}>Target Hit!</Text>
+      {/* Top Bar: Group badge (only if in a group) + 3-dots menu */}
+      <View style={styles.topBar}>
+        <View style={styles.topBadges}>
+          {product.group_name ? (
+            <View style={styles.groupBadge}>
+              <Folder size={11} color={theme.colors.purpleDeep} />
+              <Text style={styles.groupBadgeText} numberOfLines={1}>{product.group_name}</Text>
+            </View>
+          ) : null}
+          {isTargetHit && (
+            <View style={styles.targetBadge}>
+              <CheckCircle size={12} color="#FFFFFF" />
+              <Text style={styles.targetBadgeText}>Target Hit!</Text>
+            </View>
+          )}
         </View>
-      )}
+
+        <Pressable
+          style={styles.dotsBtn}
+          onPress={() => {
+            setCreatingGroup(false);
+            setGroupPickerVisible(true);
+          }}
+          hitSlop={8}
+        >
+          <MoreVertical size={17} color={theme.colors.purpleDeep} />
+        </Pressable>
+      </View>
 
       {/* Image Banner */}
       <View style={styles.imageWrap}>
@@ -145,14 +186,6 @@ export function ProductCard({ product, onDelete, groups = [], onAssignGroup }) {
 
         {/* Actions */}
         <View style={styles.cardActions}>
-          {onAssignGroup && (
-            <Pressable style={styles.groupPillBtn} onPress={() => setGroupPickerVisible(true)}>
-              <Folder size={12} color={theme.colors.purpleDeep} />
-              <Text style={styles.groupPillText} numberOfLines={1}>
-                {product.group_name || (groups.length > 0 ? 'Add to Group' : 'No Group')}
-              </Text>
-            </Pressable>
-          )}
           {confirming ? (
             <View style={styles.confirmRow}>
               <Text style={styles.confirmText}>Remove?</Text>
@@ -175,7 +208,7 @@ export function ProductCard({ product, onDelete, groups = [], onAssignGroup }) {
         </View>
       </View>
 
-      {/* Group Picker Modal */}
+      {/* 3-Dots "Add to a group" Modal */}
       <Modal
         visible={groupPickerVisible}
         transparent={true}
@@ -184,18 +217,7 @@ export function ProductCard({ product, onDelete, groups = [], onAssignGroup }) {
       >
         <Pressable style={styles.pickerBackdrop} onPress={() => setGroupPickerVisible(false)}>
           <View style={styles.pickerCard} onStartShouldSetResponder={() => true}>
-            <Text style={styles.pickerTitle}>Assign to Group</Text>
-            <Pressable
-              style={[styles.pickerOption, !product.group_id && styles.pickerOptionActive]}
-              onPress={() => {
-                setGroupPickerVisible(false);
-                onAssignGroup && onAssignGroup(product.id, null);
-              }}
-            >
-              <Text style={[styles.pickerOptionText, !product.group_id && styles.pickerOptionTextActive]}>
-                No Group (All Items only)
-              </Text>
-            </Pressable>
+            <Text style={styles.pickerTitle}>Add to a group</Text>
             {groups.map((g) => {
               const active = product.group_id === g.id;
               return (
@@ -204,15 +226,57 @@ export function ProductCard({ product, onDelete, groups = [], onAssignGroup }) {
                   style={[styles.pickerOption, active && styles.pickerOptionActive]}
                   onPress={() => {
                     setGroupPickerVisible(false);
-                    onAssignGroup && onAssignGroup(product.id, g.id);
+                    onAssignGroup && onAssignGroup(product.id, active ? null : g.id);
                   }}
                 >
                   <Text style={[styles.pickerOptionText, active && styles.pickerOptionTextActive]}>
                     {g.name}
                   </Text>
+                  {active && <Check size={15} color="#FFFFFF" />}
                 </Pressable>
               );
             })}
+            {product.group_id ? (
+              <Pressable
+                style={[styles.pickerOption, styles.pickerOptionRemove]}
+                onPress={() => {
+                  setGroupPickerVisible(false);
+                  onAssignGroup && onAssignGroup(product.id, null);
+                }}
+              >
+                <Text style={styles.pickerOptionRemoveText}>Remove from group</Text>
+                <X size={15} color={theme.colors.dangerMuted} />
+              </Pressable>
+            ) : null}
+
+            {creatingGroup ? (
+              <View style={styles.newGroupForm}>
+                <TextInput
+                  style={styles.newGroupInput}
+                  placeholder="New group name"
+                  placeholderTextColor={theme.colors.textSecondary}
+                  value={newGroupName}
+                  onChangeText={setNewGroupName}
+                  maxLength={80}
+                  autoFocus
+                />
+                <Pressable style={styles.newGroupSaveBtn} onPress={handleCreateAndAssign} disabled={savingGroup}>
+                  <Text style={styles.newGroupSaveText}>{savingGroup ? '…' : 'Add'}</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                style={[styles.pickerOption, styles.pickerOptionNew]}
+                onPress={() => setCreatingGroup(true)}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <FolderPlus size={15} color={theme.colors.purpleDeep} />
+                  <Text style={[styles.pickerOptionText, { color: theme.colors.purpleDeep, fontWeight: '700' }]}>
+                    Make a new group
+                  </Text>
+                </View>
+              </Pressable>
+            )}
           </View>
         </Pressable>
       </Modal>
@@ -235,9 +299,6 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.roseDusty,
   },
   targetBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
     backgroundColor: theme.colors.successMint,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -245,7 +306,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    zIndex: 2,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: theme.colors.bgSurface,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.bgSurfaceAlt,
+  },
+  topBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+    flexWrap: 'wrap',
+  },
+  groupBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: theme.colors.bgSurfaceAlt,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    maxWidth: 180,
+  },
+  groupBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: theme.colors.purpleDeep,
+  },
+  dotsBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.bgSurfaceAlt,
   },
   targetBadgeText: {
     color: '#FFFFFF',
@@ -347,24 +447,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: theme.colors.bgSurfaceAlt,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  groupPillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: theme.colors.bgSurfaceAlt,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: theme.radius.pill,
-    maxWidth: 160,
-  },
-  groupPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: theme.colors.purpleDeep,
+    alignItems: 'flex-end',
   },
   pickerBackdrop: {
     flex: 1,
@@ -390,9 +473,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 10,
     backgroundColor: theme.colors.bgSurfaceAlt,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   pickerOptionActive: {
     backgroundColor: theme.colors.purpleDeep,
+  },
+  pickerOptionRemove: {
+    backgroundColor: '#FDF2F4',
+  },
+  pickerOptionRemoveText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.dangerMuted,
+  },
+  pickerOptionNew: {
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
+    backgroundColor: theme.colors.bgSurface,
+    marginTop: 4,
   },
   pickerOptionText: {
     fontSize: 13,
@@ -401,6 +501,33 @@ const styles = StyleSheet.create({
   },
   pickerOptionTextActive: {
     color: '#FFFFFF',
+  },
+  newGroupForm: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  newGroupInput: {
+    flex: 1,
+    backgroundColor: theme.colors.bgSurfaceAlt,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13,
+    color: theme.colors.textPrimary,
+  },
+  newGroupSaveBtn: {
+    backgroundColor: theme.colors.purpleDeep,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
+  newGroupSaveText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
   },
   deleteBtn: {
     padding: 6,

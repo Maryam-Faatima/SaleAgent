@@ -1,22 +1,58 @@
-import { useState } from "react";
-import { Trash2, RotateCcw, ShoppingBag, CheckCircle, ExternalLink } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Trash2, RotateCcw, ShoppingBag, CheckCircle, ExternalLink, MoreVertical, Folder, FolderPlus, Check, X } from "lucide-react";
 import { api } from "../services/api";
 
-export default function ProductCard({ product, onDeleteSuccess, groups = [], onGroupChange }) {
+export default function ProductCard({ product, onDeleteSuccess, groups = [], onGroupChange, onGroupCreated }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [imgError, setImgError] = useState(false);
   const [updatingGroup, setUpdatingGroup] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [newGroupName, setNewGroupName] = useState("");
+  const menuRef = useRef(null);
 
-  const handleGroupSelect = async (e) => {
-    const val = e.target.value;
-    const nextGroupId = val === "" ? null : Number(val);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+        setCreatingGroup(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [menuOpen]);
+
+  const handleGroupSelect = async (nextGroupId) => {
     setUpdatingGroup(true);
     try {
       const updated = await api.assignProductGroup(product.id, nextGroupId);
       if (onGroupChange) onGroupChange(updated);
+      setMenuOpen(false);
+      setCreatingGroup(false);
     } catch (err) {
       console.error("Failed to update group:", err);
+    } finally {
+      setUpdatingGroup(false);
+    }
+  };
+
+  const handleCreateAndAssign = async (e) => {
+    e.preventDefault();
+    const trimmed = newGroupName.trim();
+    if (!trimmed || updatingGroup) return;
+    setUpdatingGroup(true);
+    try {
+      const created = await api.createGroup(trimmed);
+      if (onGroupCreated) onGroupCreated(created);
+      const updated = await api.assignProductGroup(product.id, created.id);
+      if (onGroupChange) onGroupChange(updated);
+      setNewGroupName("");
+      setCreatingGroup(false);
+      setMenuOpen(false);
+    } catch (err) {
+      console.error("Failed to create group:", err);
     } finally {
       setUpdatingGroup(false);
     }
@@ -99,16 +135,94 @@ export default function ProductCard({ product, onDeleteSuccess, groups = [], onG
   })();
 
   return (
-    <div className={`product-card ${isTargetHit ? "target-hit" : ""}`}>
-      {/* Target Hit Badge */}
-      {isTargetHit && (
-        <span
-          className="target-badge"
-          style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+    <div className={`product-card card-3d ${isTargetHit ? "target-hit" : ""}`}>
+      {/* Top Bar: Group Name (only if assigned) + 3-dots menu */}
+      <div className="product-card-top-bar" ref={menuRef}>
+        <div className="product-card-top-badges">
+          {product.group_name && (
+            <span className="group-tag-badge" title={`Group: ${product.group_name}`}>
+              <Folder size={11} /> {product.group_name}
+            </span>
+          )}
+          {isTargetHit && (
+            <span
+              className="target-badge"
+              style={{ position: "static", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+            >
+              <CheckCircle size={13} /> Target Hit!
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="card-dots-btn"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          aria-label="Product options"
+          title="Add to a group"
         >
-          <CheckCircle size={13} /> Target Hit!
-        </span>
-      )}
+          <MoreVertical size={16} />
+        </button>
+
+        {menuOpen && (
+          <div className="card-dots-menu" onClick={(e) => e.stopPropagation()}>
+            <div className="card-dots-menu-header">Add to a group</div>
+            <div className="card-dots-menu-list">
+              {groups.map((g) => {
+                const isMember = product.group_id === g.id;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    disabled={updatingGroup}
+                    className={`card-dots-menu-item ${isMember ? "active" : ""}`}
+                    onClick={() => handleGroupSelect(isMember ? null : g.id)}
+                  >
+                    <span>{g.name}</span>
+                    {isMember && <Check size={14} />}
+                  </button>
+                );
+              })}
+              {product.group_id && (
+                <button
+                  type="button"
+                  disabled={updatingGroup}
+                  className="card-dots-menu-item remove"
+                  onClick={() => handleGroupSelect(null)}
+                >
+                  <span>Remove from group</span>
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            {creatingGroup ? (
+              <form onSubmit={handleCreateAndAssign} className="card-dots-new-form">
+                <input
+                  type="text"
+                  placeholder="New group name..."
+                  value={newGroupName}
+                  onChange={(e) => setNewGroupName(e.target.value)}
+                  maxLength={80}
+                  autoFocus
+                />
+                <button type="submit" className="btn-primary" disabled={updatingGroup} style={{ padding: "0.35rem 0.65rem", fontSize: "0.78rem" }}>
+                  Add
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                className="card-dots-menu-item make-new"
+                onClick={() => setCreatingGroup(true)}
+              >
+                <FolderPlus size={14} />
+                <span>Make a new group</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Product Image */}
       <div className="product-image-wrap">
@@ -195,30 +309,7 @@ export default function ProductCard({ product, onDeleteSuccess, groups = [], onG
       </div>
 
       {/* Actions */}
-      <div className="card-actions" style={{ justifyContent: "space-between", gap: "0.5rem" }}>
-        {groups.length > 0 ? (
-          <select
-            value={product.group_id ?? ""}
-            onChange={handleGroupSelect}
-            disabled={updatingGroup}
-            aria-label="Product group"
-            style={{
-              width: "auto",
-              maxWidth: "150px",
-              fontSize: "0.78rem",
-              padding: "0.25rem 0.5rem",
-              borderRadius: 8,
-            }}
-          >
-            <option value="">No Group</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        ) : <span />}
-
+      <div className="card-actions" style={{ justifyContent: "flex-end" }}>
         {confirmingDelete ? (
           <div className="inline-remove-confirm">
             <span>Remove?</span>

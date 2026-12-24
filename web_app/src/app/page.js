@@ -81,19 +81,50 @@ function LandingContent() {
 
       {/* Hero */}
       <section className="landing-hero">
-        <div className="landing-hero-inner">
-          <h1>Automated Price Tracking &amp; Deal Discovery</h1>
-          <p>
-            SalePop monitors product prices around the clock and alerts you the
-            moment they drop below your target. Never miss a deal again.
-          </p>
-          <div className="landing-hero-ctas">
-            <button className="btn-primary" onClick={() => { setShowAuth(true); setAuthView("signup"); }} style={{ fontSize: "1rem", padding: "0.85rem 2rem" }}>
-              Get Started <ArrowRight size={18} />
-            </button>
-            <button className="btn-outline" onClick={() => { setShowAuth(true); setAuthView("login"); }} style={{ fontSize: "1rem", padding: "0.85rem 2rem", borderColor: "rgba(255,255,255,0.5)", color: "#fff" }}>
-              Log In
-            </button>
+        <div className="landing-hero-grid">
+          <div className="landing-hero-inner">
+            <h1>Automated Price Tracking &amp; Deal Discovery</h1>
+            <p>
+              SalePop monitors product prices around the clock and alerts you the
+              moment they drop below your target. Never miss a deal again.
+            </p>
+            <div className="landing-hero-ctas">
+              <button className="btn-primary" onClick={() => { setShowAuth(true); setAuthView("signup"); }} style={{ fontSize: "1rem", padding: "0.85rem 2rem" }}>
+                Get Started <ArrowRight size={18} />
+              </button>
+              <button className="btn-outline" onClick={() => { setShowAuth(true); setAuthView("login"); }} style={{ fontSize: "1rem", padding: "0.85rem 2rem", borderColor: "rgba(255,255,255,0.5)", color: "#fff" }}>
+                Log In
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive 3D Floating Deal Stage */}
+          <div className="hero-3d-stage" aria-hidden="true">
+            <div className="hero-3d-prism">
+              <div className="prism-face p-front">
+                <ShoppingBag size={36} color="#fff" />
+                <span>SalePop</span>
+              </div>
+              <div className="prism-face p-back">
+                <Tag size={32} color="#fff" />
+              </div>
+              <div className="prism-face p-right" />
+              <div className="prism-face p-left" />
+              <div className="prism-face p-top" />
+              <div className="prism-face p-bottom" />
+            </div>
+
+            <div className="hero-3d-float-card card-3d float-one">
+              <span className="float-pill">↓ 28% Drop</span>
+              <strong>Silk Wedding Ensemble</strong>
+              <span className="float-price">Rs 12,400</span>
+            </div>
+
+            <div className="hero-3d-float-card card-3d float-two">
+              <span className="float-pill hit">Target Hit!</span>
+              <strong>Minimalist Gold Watch</strong>
+              <span className="float-price">Rs 3,499</span>
+            </div>
           </div>
         </div>
       </section>

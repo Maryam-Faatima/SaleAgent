@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, FlatList, RefreshControl, Pressable, ScrollView, Modal, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, FlatList, RefreshControl, Pressable, Modal, TextInput, Alert } from 'react-native';
 import { theme } from '../constants/theme';
-import { Package, SlidersHorizontal, Plus, FolderPlus, TrendingDown, CheckCircle } from 'lucide-react-native';
+import { Package, SlidersHorizontal, Plus, FolderPlus, Folder, ArrowLeft, TrendingDown, CheckCircle, Trash2 } from 'lucide-react-native';
 import { ProductCard } from '../components/ProductCard';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { EmptyState } from '../components/EmptyState';
@@ -20,41 +20,46 @@ export function ProductsTab({
 }) {
   const [sortModalVisible, setSortModalVisible] = React.useState(false);
   const [activeSort, setActiveSort] = React.useState('date');
-  const [selectedGroupId, setSelectedGroupId] = React.useState('all'); // 'all' | number
+  const [activeTab, setActiveTab] = React.useState('all'); // 'all' | 'groups'
+  const [selectedGroupId, setSelectedGroupId] = React.useState(null); // null | number
   const [groupModalVisible, setGroupModalVisible] = React.useState(false);
   const [newGroupName, setNewGroupName] = React.useState('');
   const [creatingGroup, setCreatingGroup] = React.useState(false);
 
-  const groupProducts = React.useMemo(() => {
-    if (selectedGroupId === 'all') return products;
-    return products.filter((p) => p.group_id === selectedGroupId);
-  }, [products, selectedGroupId]);
-
   const selectedGroup = React.useMemo(
-    () => groups.find((g) => g.id === selectedGroupId) || null,
-    [groups, selectedGroupId]
+    () => (activeTab === 'groups' && selectedGroupId !== null ? groups.find((g) => g.id === selectedGroupId) || null : null),
+    [groups, selectedGroupId, activeTab]
   );
 
-  const groupStats = React.useMemo(() => {
-    const drops = groupProducts.filter(
+  const displayedSource = React.useMemo(() => {
+    if (activeTab === 'groups' && selectedGroup) {
+      return products.filter((p) => p.group_id === selectedGroup.id);
+    }
+    return products;
+  }, [products, activeTab, selectedGroup]);
+
+  const getGroupMetrics = (items) => {
+    const drops = items.filter(
       (p) => p.initial_price && p.current_price !== null && p.current_price < p.initial_price
     ).length;
-    const hits = groupProducts.filter(
+    const hits = items.filter(
       (p) => p.target_price && p.current_price !== null && p.current_price <= p.target_price
     ).length;
-    const totalCurrent = groupProducts.reduce((sum, p) => sum + (p.current_price ?? 0), 0);
-    const totalSavings = groupProducts.reduce((sum, p) => {
+    const totalCurrent = items.reduce((sum, p) => sum + (p.current_price ?? 0), 0);
+    const totalSavings = items.reduce((sum, p) => {
       if (p.initial_price && p.current_price !== null && p.current_price < p.initial_price) {
         return sum + (p.initial_price - p.current_price);
       }
       return sum;
     }, 0);
-    const symbol = groupProducts[0]?.currency_symbol || 'Rs';
+    const symbol = items[0]?.currency_symbol || 'Rs';
     return { drops, hits, totalCurrent, totalSavings, symbol };
-  }, [groupProducts]);
+  };
+
+  const groupStats = React.useMemo(() => getGroupMetrics(displayedSource), [displayedSource]);
 
   const sortedProducts = React.useMemo(() => {
-    const list = [...groupProducts];
+    const list = [...displayedSource];
     if (activeSort === 'drop') {
       return list.sort((a, b) => {
         const dropA = a.initial_price && a.current_price ? a.initial_price - a.current_price : 0;
@@ -69,7 +74,7 @@ export function ProductsTab({
       });
     }
     return list;
-  }, [groupProducts, activeSort]);
+  }, [displayedSource, activeSort]);
 
   const handleSaveGroup = async () => {
     const trimmed = newGroupName.trim();
@@ -80,7 +85,6 @@ export function ProductsTab({
       if (created) {
         setNewGroupName('');
         setGroupModalVisible(false);
-        setSelectedGroupId(created.id);
       }
     } finally {
       setCreatingGroup(false);
@@ -91,20 +95,22 @@ export function ProductsTab({
     if (!onDeleteGroup) return;
     Alert.alert(
       'Delete Group',
-      `Remove group "${group.name}"? All items inside will stay in All Items.`,
+      `Remove group "${group.name}"? All items inside will stay in All Products.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            if (selectedGroupId === group.id) setSelectedGroupId('all');
+            if (selectedGroupId === group.id) setSelectedGroupId(null);
             onDeleteGroup(group.id);
           },
         },
       ]
     );
   };
+
+  const showProductList = activeTab === 'all' || selectedGroup !== null;
 
   return (
     <View style={styles.container}>
@@ -128,51 +134,121 @@ export function ProductsTab({
         </View>
       </View>
 
-      {/* Group Filter Pills */}
-      <View style={styles.groupBarWrap}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupBar}>
-          <Pressable
-            style={[styles.groupChip, selectedGroupId === 'all' && styles.groupChipActive]}
-            onPress={() => setSelectedGroupId('all')}
-          >
-            <Text style={[styles.groupChipText, selectedGroupId === 'all' && styles.groupChipTextActive]}>
-              All Items ({products.length})
-            </Text>
-          </Pressable>
-
-          {groups.map((g) => {
-            const count = products.filter((p) => p.group_id === g.id).length;
-            const active = selectedGroupId === g.id;
-            return (
-              <Pressable
-                key={g.id}
-                style={[styles.groupChip, active && styles.groupChipActive]}
-                onPress={() => setSelectedGroupId(g.id)}
-                onLongPress={() => confirmDeleteGroup(g)}
-              >
-                <Text style={[styles.groupChipText, active && styles.groupChipTextActive]}>
-                  {g.name} ({count})
-                </Text>
-              </Pressable>
-            );
-          })}
-
-          <Pressable style={styles.addGroupChip} onPress={() => setGroupModalVisible(true)}>
-            <FolderPlus size={14} color={theme.colors.purpleDeep} />
-            <Text style={styles.addGroupChipText}>New Group</Text>
-          </Pressable>
-        </ScrollView>
+      {/* Main 2-Tab Switcher: All Products | Groups */}
+      <View style={styles.segmentRow}>
+        <Pressable
+          style={[styles.segmentBtn, activeTab === 'all' && styles.segmentBtnActive]}
+          onPress={() => {
+            setActiveTab('all');
+            setSelectedGroupId(null);
+          }}
+        >
+          <Text style={[styles.segmentText, activeTab === 'all' && styles.segmentTextActive]}>
+            All Products ({products.length})
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.segmentBtn, activeTab === 'groups' && styles.segmentBtnActive]}
+          onPress={() => setActiveTab('groups')}
+        >
+          <Folder size={14} color={activeTab === 'groups' ? '#FFFFFF' : theme.colors.textPrimary} />
+          <Text style={[styles.segmentText, activeTab === 'groups' && styles.segmentTextActive]}>
+            Groups ({groups.length})
+          </Text>
+        </Pressable>
       </View>
 
-      {/* Group Summary Card */}
+      {/* GROUPS LIST VIEW */}
+      {activeTab === 'groups' && !selectedGroup && (
+        <View style={{ flex: 1 }}>
+          <View style={styles.groupsTopAction}>
+            <Text style={styles.groupsHint}>Tap a group to view its prices & drops</Text>
+            <Pressable style={styles.makeGroupBtn} onPress={() => setGroupModalVisible(true)}>
+              <FolderPlus size={14} color="#FFFFFF" />
+              <Text style={styles.makeGroupBtnText}>Make a new group</Text>
+            </Pressable>
+          </View>
+
+          {loading ? (
+            <View style={styles.loadingList}>
+              <SkeletonLoader height={100} />
+              <SkeletonLoader height={100} />
+            </View>
+          ) : groups.length === 0 ? (
+            <View style={styles.emptyWrap}>
+              <EmptyState
+                icon={Folder}
+                title="No groups yet"
+                description="Create a group to track prices and drops for a specific collection of items."
+                actionLabel="+ Make a new group"
+                onAction={() => setGroupModalVisible(true)}
+              />
+            </View>
+          ) : (
+            <FlatList
+              data={groups}
+              keyExtractor={(g) => String(g.id)}
+              contentContainerStyle={styles.listContent}
+              refreshControl={
+                <RefreshControl
+                  refreshing={loading}
+                  onRefresh={onRefresh}
+                  tintColor={theme.colors.roseDusty}
+                  colors={[theme.colors.roseDusty]}
+                />
+              }
+              renderItem={({ item: g }) => {
+                const gItems = products.filter((p) => p.group_id === g.id);
+                const m = getGroupMetrics(gItems);
+                return (
+                  <Pressable style={styles.groupFolderCard} onPress={() => setSelectedGroupId(g.id)}>
+                    <View style={styles.groupFolderHeader}>
+                      <View style={styles.groupFolderTitleRow}>
+                        <Folder size={18} color={theme.colors.roseDustyDark} />
+                        <Text style={styles.groupFolderTitle}>{g.name}</Text>
+                      </View>
+                      <Pressable onPress={() => confirmDeleteGroup(g)} hitSlop={8}>
+                        <Trash2 size={15} color={theme.colors.textSecondary} />
+                      </Pressable>
+                    </View>
+                    <Text style={styles.groupFolderCount}>
+                      {gItems.length} {gItems.length === 1 ? 'item' : 'items'}
+                    </Text>
+                    <View style={styles.groupStatsRow}>
+                      <View style={styles.groupStat}>
+                        <Text style={styles.groupStatLabel}>Combined</Text>
+                        <Text style={styles.groupStatVal}>{m.symbol}{m.totalCurrent.toFixed(2)}</Text>
+                      </View>
+                      <View style={styles.groupStat}>
+                        <Text style={styles.groupStatLabel}>Drops</Text>
+                        <Text style={[styles.groupStatVal, { color: theme.colors.successMint }]}>{m.drops}</Text>
+                      </View>
+                      <View style={styles.groupStat}>
+                        <Text style={styles.groupStatLabel}>Targets Hit</Text>
+                        <Text style={styles.groupStatVal}>{m.hits}</Text>
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              }}
+            />
+          )}
+        </View>
+      )}
+
+      {/* SELECTED GROUP SUMMARY CARD */}
       {selectedGroup && (
         <View style={styles.groupSummaryCard}>
           <View style={styles.groupSummaryHeader}>
-            <Text style={styles.groupSummaryTitle}>{selectedGroup.name} Summary</Text>
+            <Pressable style={styles.backGroupsBtn} onPress={() => setSelectedGroupId(null)}>
+              <ArrowLeft size={14} color={theme.colors.purpleDeep} />
+              <Text style={styles.backGroupsText}>Back to Groups</Text>
+            </Pressable>
             <Pressable onPress={() => confirmDeleteGroup(selectedGroup)}>
               <Text style={styles.deleteGroupLink}>Delete Group</Text>
             </Pressable>
           </View>
+          <Text style={styles.groupSummaryTitle}>{selectedGroup.name}</Text>
           <View style={styles.groupStatsRow}>
             <View style={styles.groupStat}>
               <Text style={styles.groupStatLabel}>Total Current</Text>
@@ -201,48 +277,51 @@ export function ProductsTab({
         </View>
       )}
 
-      {/* Main List */}
-      {loading ? (
-        <View style={styles.loadingList}>
-          <SkeletonLoader height={220} />
-          <SkeletonLoader height={220} />
-        </View>
-      ) : sortedProducts.length === 0 ? (
-        <View style={styles.emptyWrap}>
-          <EmptyState
-            icon={Package}
-            title={selectedGroup ? `No items in "${selectedGroup.name}"` : 'No tracked items yet'}
-            description={
-              selectedGroup
-                ? 'Assign existing items from All Items or tap + to track a product in this group.'
-                : 'Add products from your favorite stores to monitor prices and target drops.'
+      {/* PRODUCT LIST (All Products OR Selected Group) */}
+      {showProductList && (
+        loading ? (
+          <View style={styles.loadingList}>
+            <SkeletonLoader height={220} />
+            <SkeletonLoader height={220} />
+          </View>
+        ) : sortedProducts.length === 0 ? (
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              icon={Package}
+              title={selectedGroup ? `No items in "${selectedGroup.name}"` : 'No tracked items yet'}
+              description={
+                selectedGroup
+                  ? 'Tap the three dots (⋮) on any product in All Products to add it to this group.'
+                  : 'Add products from your favorite stores to monitor prices and target drops.'
+              }
+              actionLabel={selectedGroup ? undefined : '+ Track Product'}
+              onAction={selectedGroup ? undefined : onOpenAddProduct}
+            />
+          </View>
+        ) : (
+          <FlatList
+            data={sortedProducts}
+            keyExtractor={(item) => String(item.id)}
+            renderItem={({ item }) => (
+              <ProductCard
+                product={item}
+                groups={groups}
+                onAssignGroup={onAssignProductGroup}
+                onCreateGroup={onCreateGroup}
+                onDelete={onDeleteProduct}
+              />
+            )}
+            contentContainerStyle={styles.listContent}
+            refreshControl={
+              <RefreshControl
+                refreshing={loading}
+                onRefresh={onRefresh}
+                tintColor={theme.colors.roseDusty}
+                colors={[theme.colors.roseDusty]}
+              />
             }
-            actionLabel="+ Track Product"
-            onAction={onOpenAddProduct}
           />
-        </View>
-      ) : (
-        <FlatList
-          data={sortedProducts}
-          keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => (
-            <ProductCard
-              product={item}
-              groups={groups}
-              onAssignGroup={onAssignProductGroup}
-              onDelete={onDeleteProduct}
-            />
-          )}
-          contentContainerStyle={styles.listContent}
-          refreshControl={
-            <RefreshControl
-              refreshing={loading}
-              onRefresh={onRefresh}
-              tintColor={theme.colors.roseDusty}
-              colors={[theme.colors.roseDusty]}
-            />
-          }
-        />
+        )
       )}
 
       {/* Sort Sheet */}
@@ -353,46 +432,103 @@ const styles = StyleSheet.create({
   emptyWrap: {
     padding: 20,
   },
-  groupBarWrap: {
-    marginBottom: 10,
+  segmentRow: {
+    flexDirection: 'row',
+    marginHorizontal: 20,
+    marginBottom: 12,
+    gap: 10,
   },
-  groupBar: {
-    paddingHorizontal: 20,
-    gap: 8,
+  segmentBtn: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  groupChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
     borderRadius: theme.radius.pill,
     backgroundColor: theme.colors.bgSurface,
     borderWidth: 1,
     borderColor: theme.colors.borderSubtle,
   },
-  groupChipActive: {
+  segmentBtnActive: {
     backgroundColor: theme.colors.purpleDeep,
     borderColor: theme.colors.purpleDeep,
   },
-  groupChipText: {
-    fontSize: 12,
+  segmentText: {
+    fontSize: 13,
     fontWeight: '700',
     color: theme.colors.textPrimary,
   },
-  groupChipTextActive: {
+  segmentTextActive: {
     color: '#FFFFFF',
   },
-  addGroupChip: {
+  groupsTopAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    marginBottom: 12,
+    gap: 8,
+  },
+  groupsHint: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    flex: 1,
+  },
+  makeGroupBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    backgroundColor: theme.colors.purpleDeep,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: theme.radius.pill,
-    backgroundColor: theme.colors.bgSurfaceAlt,
+  },
+  makeGroupBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  groupFolderCard: {
+    backgroundColor: theme.colors.bgSurface,
+    borderRadius: theme.radius.card,
+    padding: 16,
     borderWidth: 1,
     borderColor: theme.colors.borderSubtle,
+    marginBottom: 12,
+    ...theme.shadows.card,
   },
-  addGroupChipText: {
+  groupFolderHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  groupFolderTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  groupFolderTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: theme.colors.purpleDeep,
+  },
+  groupFolderCount: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    marginTop: 2,
+    marginBottom: 10,
+  },
+  backGroupsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: theme.colors.bgSurfaceAlt,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: theme.radius.pill,
+  },
+  backGroupsText: {
     fontSize: 12,
     fontWeight: '700',
     color: theme.colors.purpleDeep,
@@ -414,9 +550,10 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   groupSummaryTitle: {
-    fontSize: 13,
+    fontSize: 16,
     fontWeight: '800',
     color: theme.colors.purpleDeep,
+    marginBottom: 8,
   },
   deleteGroupLink: {
     fontSize: 11,
