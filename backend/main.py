@@ -27,6 +27,7 @@ models.Base.metadata.create_all(bind=engine)
 
 _auth_limiter = SimpleRateLimiter(max_requests=15, window_seconds=60)
 _reset_limiter = SimpleRateLimiter(max_requests=5, window_seconds=300)
+_refresh_limiter = SimpleRateLimiter(max_requests=2, window_seconds=60)
 
 
 def _client_ip(request: Request) -> str:
@@ -191,6 +192,19 @@ def get_products(
 ):
     product_repo = ProductRepository(db)
     return product_repo.get_by_user(current_user.id, group_id=group_id)
+
+
+@app.post("/products/refresh")
+async def refresh_user_prices(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    _enforce_rate_limit(_refresh_limiter, f"refresh:{current_user.id}:{_client_ip(request)}")
+    from scraper import check_prices
+    summary = await check_prices(db, user_id=current_user.id)
+    products = ProductRepository(db).get_by_user(current_user.id)
+    return {"summary": summary, "products": [schemas.Product.model_validate(p) for p in products]}
 
 
 @app.patch("/products/{product_id}/group", response_model=schemas.Product)

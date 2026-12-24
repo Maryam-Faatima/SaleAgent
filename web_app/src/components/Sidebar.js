@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Package, PlusCircle, Tag, Bell, User, LogOut, PanelLeftClose, PanelLeftOpen, Moon, Sun } from "lucide-react";
+import { LayoutDashboard, Package, PlusCircle, Tag, Bell, User, LogOut, PanelLeftClose, PanelLeftOpen, Moon, Sun, Smartphone } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 
 export default function Sidebar({ isOpen = true, isMobile = false, onToggle }) {
@@ -17,6 +17,7 @@ export default function Sidebar({ isOpen = true, isMobile = false, onToggle }) {
     { href: "/track", label: "Track New Item", icon: PlusCircle },
     { href: "/codes", label: "Promo Codes", icon: Tag },
     { href: "/notifications", label: "Notifications", icon: Bell },
+    { href: "/get-app", label: "Get Mobile App", icon: Smartphone },
     { href: "/profile", label: "Settings", icon: User },
   ];
 

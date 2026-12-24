@@ -58,20 +58,19 @@ function LandingContent() {
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: "0.4rem",
-              color: "rgba(255,255,255,0.85)",
+              gap: "0.45rem",
+              color: "#2E1B33",
+              background: "#F4D8E8",
               fontSize: "0.88rem",
-              fontWeight: 600,
+              fontWeight: 700,
               textDecoration: "none",
-              padding: "0.4rem 0.85rem",
-              borderRadius: 8,
-              border: "1px solid rgba(255,255,255,0.2)",
-              transition: "background 0.2s ease, color 0.2s ease",
+              padding: "0.5rem 1rem",
+              borderRadius: 999,
+              boxShadow: "0 6px 16px rgba(0,0,0,0.22)",
+              transition: "transform 0.15s ease",
             }}
-            onMouseEnter={e => { e.currentTarget.style.background = "rgba(255,255,255,0.12)"; }}
-            onMouseLeave={e => { e.currentTarget.style.background = "transparent"; }}
           >
-            <Smartphone size={15} /> Get the App
+            <Smartphone size={15} /> Download App
           </Link>
           <button className="btn-outline" onClick={() => { setShowAuth(true); setAuthView("login"); }} style={{ borderColor: "rgba(255,255,255,0.4)", color: "#fff", padding: "0.5rem 1.25rem" }}>
             Log In
@@ -92,10 +91,28 @@ function LandingContent() {
               moment they drop below your target. Never miss a deal again.
             </p>
             <div className="landing-hero-ctas">
-              <button className="btn-primary" onClick={() => { setShowAuth(true); setAuthView("signup"); }} style={{ fontSize: "1rem", padding: "0.85rem 2rem" }}>
+              <button className="btn-primary" onClick={() => { setShowAuth(true); setAuthView("signup"); }} style={{ fontSize: "1rem", padding: "0.85rem 1.85rem" }}>
                 Get Started <ArrowRight size={18} />
               </button>
-              <button className="btn-outline" onClick={() => { setShowAuth(true); setAuthView("login"); }} style={{ fontSize: "1rem", padding: "0.85rem 2rem", borderColor: "rgba(255,255,255,0.5)", color: "#fff" }}>
+              <Link
+                href="/get-app"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  background: "#ffffff",
+                  color: "#2E1B33",
+                  fontSize: "1rem",
+                  fontWeight: 800,
+                  textDecoration: "none",
+                  padding: "0.85rem 1.6rem",
+                  borderRadius: 12,
+                  boxShadow: "0 10px 26px rgba(0, 0, 0, 0.28)",
+                }}
+              >
+                <Smartphone size={18} /> Download Mobile App
+              </Link>
+              <button className="btn-outline" onClick={() => { setShowAuth(true); setAuthView("login"); }} style={{ fontSize: "1rem", padding: "0.85rem 1.5rem", borderColor: "rgba(255,255,255,0.5)", color: "#fff" }}>
                 Log In
               </button>
             </div>
@@ -107,6 +124,30 @@ function LandingContent() {
           </div>
         </div>
       </section>
+
+      {/* Prominent Mobile App Download Banner */}
+      <div style={{ padding: "0 clamp(1.25rem, 4vw, 3rem)" }}>
+        <div className="get-app-cta-banner card-3d">
+          <div style={{ flex: "1 1 300px" }}>
+            <div style={{ fontSize: "0.75rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "#F0ABC9", marginBottom: "0.3rem" }}>
+              SalePop for Android
+            </div>
+            <h2 style={{ color: "#ffffff", margin: "0 0 0.35rem 0", fontSize: "clamp(1.25rem, 2.5vw, 1.6rem)" }}>
+              Get instant price-drop push alerts on your phone
+            </h2>
+            <p style={{ margin: 0, color: "rgba(255,255,255,0.82)", fontSize: "0.92rem" }}>
+              Download the SalePop mobile app APK and track products, groups, and promo codes anywhere.
+            </p>
+          </div>
+          <Link
+            href="/get-app"
+            className="btn-primary"
+            style={{ fontSize: "0.98rem", padding: "0.9rem 1.75rem", textDecoration: "none", whiteSpace: "nowrap" }}
+          >
+            <Smartphone size={18} /> Download Mobile App <ArrowRight size={16} />
+          </Link>
+        </div>
+      </div>
 
       {/* How It Works */}
       <section className="landing-section">

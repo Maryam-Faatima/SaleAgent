@@ -69,6 +69,10 @@ export async function deleteProduct(token, id) {
   return request(`/products/${id}`, { method: "DELETE" }, token);
 }
 
+export async function refreshPrices(token) {
+  return request("/products/refresh", { method: "POST" }, token);
+}
+
 export async function fetchGroups(token) {
   return request("/groups/", {}, token);
 }

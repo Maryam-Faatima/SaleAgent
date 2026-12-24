@@ -622,38 +622,62 @@ async def scrape_product_data(url: str) -> dict:
 
 # Keep backward-compatible alias used by the scheduler
 async def scrape_price(url: str):
-    """Returns just the price float (or None) for scheduler use."""
-    data = await scrape_product_data(url)
-    return data["price"]
+    """Returns just the price float (or None) without wasting time on Playwright if price is already found."""
+    safe_url = validate_product_url(url)
+
+    # Stage 1: Fast HTTP HTML scrape
+    result = await _scrape_with_httpx(safe_url)
+    if result["price"] is not None:
+        return result["price"]
+
+    # Stage 2: Shopify public .json endpoint
+    if "/products/" in urlparse(safe_url).path:
+        shopify_result = await _scrape_shopify_json(safe_url)
+        if shopify_result["price"] is not None:
+            return shopify_result["price"]
+
+    # Stage 3: Playwright headless Chromium fallback
+    pw_result = await _scrape_with_playwright(safe_url)
+    return pw_result["price"]
 
 
-async def check_prices(db: Session):
+async def check_prices(db: Session, user_id: int | None = None) -> dict:
     """
-    Runs on a schedule. Re-scrapes all active products.
+    Re-scrapes all active products (or a single user's active products).
     Sends an email & push alert if:
     1. The price drops below the previous recorded current_price, OR
     2. The price reaches or falls below the user's target_price.
     """
-    products = db.query(models.Product).filter(models.Product.is_active == True).all()
+    query = db.query(models.Product).filter(models.Product.is_active == True)
+    if user_id is not None:
+        query = query.filter(models.Product.user_id == user_id)
+    products = query.all()
+
+    checked = 0
+    updated = 0
+    drops = 0
 
     for product in products:
+        checked += 1
         try:
             new_price = await scrape_price(product.url)
-        except ValueError as e:
-            print(f"[Scraper] Skipping blocked/invalid URL for product {product.id}: {e}")
+        except Exception as e:
+            print(f"[Scraper] Error scraping product {product.id} ({product.url}): {e}")
             continue
         if new_price is None:
+            print(f"[Scraper] No price found for product {product.id} ({product.url})")
             continue
 
         prev_price = product.current_price
         price_dropped = prev_price is not None and new_price < prev_price
         target_hit = product.target_price is not None and new_price <= product.target_price
 
-        # Trigger notification if price dropped OR if target price was hit
+        # Trigger notification if price dropped OR if target price was hit for the first time
         if price_dropped or (prev_price is None and target_hit):
+            drops += 1
             user_email = product.user.email if product.user and product.user.email else None
             sym = getattr(product, "currency_symbol", None) or "Rs"
-            
+
             if target_hit:
                 notification_title = f"🎯 Target Hit: {product.title}"
                 notification_body = f"Great news! {product.title} has reached your target price of {sym}{product.target_price:.2f}! Current price: {sym}{new_price:.2f}."
@@ -689,6 +713,11 @@ async def check_prices(db: Session):
         # Always update current_price in database
         if product.current_price is None:
             product.initial_price = new_price
+        if product.current_price != new_price:
+            updated += 1
         product.current_price = new_price
         db.commit()
+
+    print(f"[Scheduler] Price check complete: checked={checked}, updated={updated}, drops={drops}")
+    return {"checked": checked, "updated": updated, "drops": drops}
 

@@ -79,6 +79,15 @@ export const api = {
     return true;
   },
 
+  async refreshPrices() {
+    const res = await fetch(`${API_URL}/products/refresh`, {
+      method: "POST",
+      headers: getHeaders()
+    });
+    if (!res.ok) throw new Error(await parseError(res, "Could not refresh prices"));
+    return res.json();
+  },
+
   async fetchGroups() {
     const res = await fetch(`${API_URL}/groups/`, { headers: getHeaders() });
     if (!res.ok) return [];

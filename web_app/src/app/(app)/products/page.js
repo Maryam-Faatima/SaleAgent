@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Search, Plus, Package, FolderPlus, Folder, ArrowLeft, Trash2, TrendingDown, CheckCircle } from "lucide-react";
+import { Search, Plus, Package, FolderPlus, Folder, ArrowLeft, Trash2, TrendingDown, CheckCircle, RefreshCw } from "lucide-react";
 import ProductCard from "../../../components/ProductCard";
 import { api } from "../../../services/api";
 
@@ -14,6 +14,8 @@ export default function ProductsPage() {
   const [newGroupName, setNewGroupName] = useState("");
   const [showNewGroup, setShowNewGroup] = useState(false);
   const [creatingGroup, setCreatingGroup] = useState(false);
+  const [refreshingPrices, setRefreshingPrices] = useState(false);
+  const [refreshNote, setRefreshNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all"); // 'all', 'target_hit'
@@ -40,6 +42,26 @@ export default function ProductsPage() {
 
   const handleDeleteProduct = (id) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const handleRefreshPrices = async () => {
+    if (refreshingPrices) return;
+    setRefreshingPrices(true);
+    setRefreshNote("");
+    try {
+      const res = await api.refreshPrices();
+      if (Array.isArray(res?.products)) {
+        setProducts(res.products);
+      }
+      const s = res?.summary;
+      if (s) {
+        setRefreshNote(`Checked ${s.checked} items · ${s.updated} updated · ${s.drops} drops`);
+      }
+    } catch (err) {
+      setRefreshNote(err.message || "Could not refresh prices right now.");
+    } finally {
+      setRefreshingPrices(false);
+    }
   };
 
   const handleProductGroupChange = (updatedProduct) => {
@@ -142,12 +164,22 @@ export default function ProductsPage() {
         <div>
           <h1>Tracked Products</h1>
           <p style={{ color: "var(--text-secondary)", margin: 0, fontSize: "0.9rem" }}>
-            All items you are currently monitoring across store pages.
+            {refreshNote || "All items you are currently monitoring across store pages."}
           </p>
         </div>
-        <Link href="/track" className="btn-primary">
-          <Plus size={18} /> Track New Product
-        </Link>
+        <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={handleRefreshPrices}
+            disabled={refreshingPrices}
+          >
+            <RefreshCw size={16} /> {refreshingPrices ? "Checking Prices..." : "Refresh Prices"}
+          </button>
+          <Link href="/track" className="btn-primary">
+            <Plus size={18} /> Track New Product
+          </Link>
+        </div>
       </div>
 
       {/* Main 2-Tab Switcher: All Products | Groups */}

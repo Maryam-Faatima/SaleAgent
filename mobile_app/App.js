@@ -7,6 +7,7 @@ import * as Device from "expo-device";
 import Constants from "expo-constants";
 import {
   fetchProducts,
+  refreshPrices,
   fetchGroups,
   createGroup,
   deleteGroup,
@@ -255,6 +256,23 @@ export default function App() {
     }
   };
 
+  const handleRefreshPrices = async () => {
+    if (!token) return;
+    setLoadingData(true);
+    try {
+      const res = await refreshPrices(token);
+      if (Array.isArray(res?.products)) {
+        setProducts(res.products);
+      }
+      const notifs = await fetchNotifications(token).catch(() => null);
+      if (notifs) setNotifications(notifs);
+    } catch (err) {
+      await loadAppData();
+    } finally {
+      setLoadingData(false);
+    }
+  };
+
   const handleCreateGroup = async (name) => {
     try {
       const created = await createGroup(token, name);
@@ -370,7 +388,7 @@ export default function App() {
             products={products}
             groups={groups}
             loading={loadingData}
-            onRefresh={loadAppData}
+            onRefresh={handleRefreshPrices}
             onDeleteProduct={handleDeleteProduct}
             onCreateGroup={handleCreateGroup}
             onDeleteGroup={handleDeleteGroup}
