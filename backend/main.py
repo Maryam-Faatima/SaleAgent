@@ -63,17 +63,22 @@ _default_origins = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
 ]
+_frontend_url = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
+if _frontend_url and _frontend_url not in _default_origins:
+    _default_origins.append(_frontend_url)
+
 _env_origins = os.getenv("CORS_ORIGINS", "").strip()
 _allowed_origins = (
-    [o.strip() for o in _env_origins.split(",") if o.strip()]
+    [o.strip().rstrip("/") for o in _env_origins.split(",") if o.strip()]
     if _env_origins
     else _default_origins
 )
+print(f"[CORS] Allowed origins: {_allowed_origins}")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
-    allow_credentials="*" not in _allowed_origins,
+    allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
