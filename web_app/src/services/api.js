@@ -113,11 +113,11 @@ export const api = {
     return true;
   },
 
-  async assignProductGroup(productId, groupId) {
+  async assignProductGroup(productId, groupId, action = "add") {
     const res = await fetch(`${API_URL}/products/${productId}/group`, {
       method: "PATCH",
       headers: getHeaders(),
-      body: JSON.stringify({ group_id: groupId })
+      body: JSON.stringify({ group_id: groupId, action })
     });
     if (!res.ok) throw new Error(await parseError(res, "Could not update product group"));
     return res.json();

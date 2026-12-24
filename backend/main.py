@@ -59,6 +59,21 @@ def _run_migrations():
             if "group_id" not in existing_columns:
                 conn.execute(text("ALTER TABLE products ADD COLUMN group_id INTEGER"))
             conn.commit()
+            # Backfill legacy single group_id into many-to-many product_group_items table
+            rows = conn.execute(
+                text("SELECT id, group_id FROM products WHERE group_id IS NOT NULL")
+            ).fetchall()
+            for pid, gid in rows:
+                exists = conn.execute(
+                    text("SELECT 1 FROM product_group_items WHERE product_id = :pid AND group_id = :gid"),
+                    {"pid": pid, "gid": gid},
+                ).first()
+                if not exists:
+                    conn.execute(
+                        text("INSERT INTO product_group_items (product_id, group_id) VALUES (:pid, :gid)"),
+                        {"pid": pid, "gid": gid},
+                    )
+            conn.commit()
     except Exception as e:
         print(f"[Migration] Note during table migration: {e}")
 
@@ -216,7 +231,7 @@ def assign_product_group(
 ):
     product_repo = ProductRepository(db)
     try:
-        updated = product_repo.set_group(product_id, current_user.id, payload.group_id)
+        updated = product_repo.set_group(product_id, current_user.id, payload.group_id, action=payload.action)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     if not updated:

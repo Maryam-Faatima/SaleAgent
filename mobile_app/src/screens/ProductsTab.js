@@ -31,9 +31,12 @@ export function ProductsTab({
     [groups, selectedGroupId, activeTab]
   );
 
+  const productInGroup = (p, gid) =>
+    Array.isArray(p.group_ids) ? p.group_ids.includes(gid) : p.group_id === gid;
+
   const displayedSource = React.useMemo(() => {
     if (activeTab === 'groups' && selectedGroup) {
-      return products.filter((p) => p.group_id === selectedGroup.id);
+      return products.filter((p) => productInGroup(p, selectedGroup.id));
     }
     return products;
   }, [products, activeTab, selectedGroup]);
@@ -198,7 +201,7 @@ export function ProductsTab({
                 />
               }
               renderItem={({ item: g }) => {
-                const gItems = products.filter((p) => p.group_id === g.id);
+                const gItems = products.filter((p) => productInGroup(p, g.id));
                 const m = getGroupMetrics(gItems);
                 return (
                   <Pressable style={styles.groupFolderCard} onPress={() => setSelectedGroupId(g.id)}>

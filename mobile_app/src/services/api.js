@@ -93,13 +93,13 @@ export async function deleteGroup(token, id) {
   return request(`/groups/${id}`, { method: "DELETE" }, token);
 }
 
-export async function assignProductGroup(token, productId, groupId) {
+export async function assignProductGroup(token, productId, groupId, action = "add") {
   return request(
     `/products/${productId}/group`,
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ group_id: groupId }),
+      body: JSON.stringify({ group_id: groupId, action }),
     },
     token,
   );

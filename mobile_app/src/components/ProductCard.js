@@ -1,16 +1,30 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, Pressable, Linking, Modal, TextInput } from 'react-native';
 import { theme } from '../constants/theme';
-import { ShoppingBag, CheckCircle, ExternalLink, Trash2, Folder, MoreVertical, FolderPlus, Check, X } from 'lucide-react-native';
+import { ShoppingBag, CheckCircle, ExternalLink, Trash2, Folder, MoreVertical, FolderPlus, FolderMinus, Check, X, ChevronRight, ChevronDown } from 'lucide-react-native';
 
 export function ProductCard({ product, onDelete, groups = [], onAssignGroup, onCreateGroup }) {
   const [imgError, setImgError] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [groupPickerVisible, setGroupPickerVisible] = React.useState(false);
+  const [expandedSection, setExpandedSection] = React.useState(null); // null | 'add' | 'remove'
+  const [detailVisible, setDetailVisible] = React.useState(false);
   const [creatingGroup, setCreatingGroup] = React.useState(false);
   const [newGroupName, setNewGroupName] = React.useState('');
   const [savingGroup, setSavingGroup] = React.useState(false);
+
+  const memberIds = Array.isArray(product.group_ids)
+    ? product.group_ids
+    : product.group_id
+    ? [product.group_id]
+    : [];
+  const memberNames = Array.isArray(product.group_names)
+    ? product.group_names
+    : product.group_name
+    ? [product.group_name]
+    : [];
+  const memberGroups = groups.filter((g) => memberIds.includes(g.id));
 
   const handleConfirmDelete = async () => {
     if (deleting) return;
@@ -68,10 +82,11 @@ export function ProductCard({ product, onDelete, groups = [], onAssignGroup, onC
     try {
       const created = await onCreateGroup(trimmed);
       if (created && onAssignGroup) {
-        await onAssignGroup(product.id, created.id);
+        await onAssignGroup(product.id, created.id, 'add');
       }
       setNewGroupName('');
       setCreatingGroup(false);
+      setExpandedSection(null);
       setGroupPickerVisible(false);
     } finally {
       setSavingGroup(false);
@@ -79,14 +94,16 @@ export function ProductCard({ product, onDelete, groups = [], onAssignGroup, onC
   };
 
   return (
-    <View style={[styles.card, isTargetHit && styles.cardTargetHit]}>
+    <Pressable style={[styles.card, isTargetHit && styles.cardTargetHit]} onPress={() => setDetailVisible(true)}>
       {/* Top Bar: Group badge (only if in a group) + 3-dots menu */}
       <View style={styles.topBar}>
         <View style={styles.topBadges}>
-          {product.group_name ? (
+          {memberNames.length > 0 ? (
             <View style={styles.groupBadge}>
               <Folder size={11} color={theme.colors.purpleDeep} />
-              <Text style={styles.groupBadgeText} numberOfLines={1}>{product.group_name}</Text>
+              <Text style={styles.groupBadgeText} numberOfLines={1}>
+                {memberNames[0]}{memberNames.length > 1 ? ' ...' : ''}
+              </Text>
             </View>
           ) : null}
           {isTargetHit && (
@@ -100,6 +117,7 @@ export function ProductCard({ product, onDelete, groups = [], onAssignGroup, onC
         <Pressable
           style={styles.dotsBtn}
           onPress={() => {
+            setExpandedSection(null);
             setCreatingGroup(false);
             setGroupPickerVisible(true);
           }}
@@ -208,7 +226,7 @@ export function ProductCard({ product, onDelete, groups = [], onAssignGroup, onC
         </View>
       </View>
 
-      {/* 3-Dots "Add to a group" Modal */}
+      {/* 3-Dots Expandable Group Options Modal */}
       <Modal
         visible={groupPickerVisible}
         transparent={true}
@@ -217,70 +235,197 @@ export function ProductCard({ product, onDelete, groups = [], onAssignGroup, onC
       >
         <Pressable style={styles.pickerBackdrop} onPress={() => setGroupPickerVisible(false)}>
           <View style={styles.pickerCard} onStartShouldSetResponder={() => true}>
-            <Text style={styles.pickerTitle}>Add to a group</Text>
-            {groups.map((g) => {
-              const active = product.group_id === g.id;
-              return (
-                <Pressable
-                  key={g.id}
-                  style={[styles.pickerOption, active && styles.pickerOptionActive]}
-                  onPress={() => {
-                    setGroupPickerVisible(false);
-                    onAssignGroup && onAssignGroup(product.id, active ? null : g.id);
-                  }}
-                >
-                  <Text style={[styles.pickerOptionText, active && styles.pickerOptionTextActive]}>
-                    {g.name}
-                  </Text>
-                  {active && <Check size={15} color="#FFFFFF" />}
-                </Pressable>
-              );
-            })}
-            {product.group_id ? (
-              <Pressable
-                style={[styles.pickerOption, styles.pickerOptionRemove]}
-                onPress={() => {
-                  setGroupPickerVisible(false);
-                  onAssignGroup && onAssignGroup(product.id, null);
-                }}
-              >
-                <Text style={styles.pickerOptionRemoveText}>Remove from group</Text>
-                <X size={15} color={theme.colors.dangerMuted} />
-              </Pressable>
-            ) : null}
-
-            {creatingGroup ? (
-              <View style={styles.newGroupForm}>
-                <TextInput
-                  style={styles.newGroupInput}
-                  placeholder="New group name"
-                  placeholderTextColor={theme.colors.textSecondary}
-                  value={newGroupName}
-                  onChangeText={setNewGroupName}
-                  maxLength={80}
-                  autoFocus
-                />
-                <Pressable style={styles.newGroupSaveBtn} onPress={handleCreateAndAssign} disabled={savingGroup}>
-                  <Text style={styles.newGroupSaveText}>{savingGroup ? '…' : 'Add'}</Text>
-                </Pressable>
+            {/* Expandable Option 1: Add to a group */}
+            <Pressable
+              style={styles.pickerOption}
+              onPress={() => setExpandedSection((prev) => (prev === 'add' ? null : 'add'))}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <FolderPlus size={15} color={theme.colors.purpleDeep} />
+                <Text style={[styles.pickerOptionText, { fontWeight: '700' }]}>Add to a group</Text>
               </View>
-            ) : (
-              <Pressable
-                style={[styles.pickerOption, styles.pickerOptionNew]}
-                onPress={() => setCreatingGroup(true)}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <FolderPlus size={15} color={theme.colors.purpleDeep} />
-                  <Text style={[styles.pickerOptionText, { color: theme.colors.purpleDeep, fontWeight: '700' }]}>
-                    Make a new group
-                  </Text>
-                </View>
-              </Pressable>
+              {expandedSection === 'add' ? (
+                <ChevronDown size={16} color={theme.colors.purpleDeep} />
+              ) : (
+                <ChevronRight size={16} color={theme.colors.purpleDeep} />
+              )}
+            </Pressable>
+
+            {expandedSection === 'add' && (
+              <View style={styles.submenuWrap}>
+                {groups.map((g) => {
+                  const active = memberIds.includes(g.id);
+                  return (
+                    <Pressable
+                      key={g.id}
+                      style={[styles.pickerOption, active && styles.pickerOptionActive]}
+                      disabled={active}
+                      onPress={() => {
+                        setGroupPickerVisible(false);
+                        setExpandedSection(null);
+                        onAssignGroup && onAssignGroup(product.id, g.id, 'add');
+                      }}
+                    >
+                      <Text style={[styles.pickerOptionText, active && styles.pickerOptionTextActive]}>
+                        {g.name}
+                      </Text>
+                      {active && <Check size={15} color="#FFFFFF" />}
+                    </Pressable>
+                  );
+                })}
+
+                {creatingGroup ? (
+                  <View style={styles.newGroupForm}>
+                    <TextInput
+                      style={styles.newGroupInput}
+                      placeholder="New group name"
+                      placeholderTextColor={theme.colors.textSecondary}
+                      value={newGroupName}
+                      onChangeText={setNewGroupName}
+                      maxLength={80}
+                      autoFocus
+                    />
+                    <Pressable style={styles.newGroupSaveBtn} onPress={handleCreateAndAssign} disabled={savingGroup}>
+                      <Text style={styles.newGroupSaveText}>{savingGroup ? '…' : 'Add'}</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                    style={[styles.pickerOption, styles.pickerOptionNew]}
+                    onPress={() => setCreatingGroup(true)}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <FolderPlus size={15} color={theme.colors.purpleDeep} />
+                      <Text style={[styles.pickerOptionText, { color: theme.colors.purpleDeep, fontWeight: '700' }]}>
+                        Make a new group
+                      </Text>
+                    </View>
+                  </Pressable>
+                )}
+              </View>
+            )}
+
+            {/* Expandable Option 2 (only if already in a group): Remove from group */}
+            {memberIds.length > 0 && (
+              <>
+                <Pressable
+                  style={[styles.pickerOption, styles.pickerOptionRemove]}
+                  onPress={() => setExpandedSection((prev) => (prev === 'remove' ? null : 'remove'))}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <FolderMinus size={15} color={theme.colors.dangerMuted} />
+                    <Text style={styles.pickerOptionRemoveText}>Remove from group</Text>
+                  </View>
+                  {expandedSection === 'remove' ? (
+                    <ChevronDown size={16} color={theme.colors.dangerMuted} />
+                  ) : (
+                    <ChevronRight size={16} color={theme.colors.dangerMuted} />
+                  )}
+                </Pressable>
+
+                {expandedSection === 'remove' && (
+                  <View style={styles.submenuWrap}>
+                    {memberGroups.map((g) => (
+                      <Pressable
+                        key={g.id}
+                        style={[styles.pickerOption, styles.pickerOptionRemove]}
+                        onPress={() => {
+                          setGroupPickerVisible(false);
+                          setExpandedSection(null);
+                          onAssignGroup && onAssignGroup(product.id, g.id, 'remove');
+                        }}
+                      >
+                        <Text style={styles.pickerOptionRemoveText}>{g.name}</Text>
+                        <X size={15} color={theme.colors.dangerMuted} />
+                      </Pressable>
+                    ))}
+                    {memberGroups.length > 1 && (
+                      <Pressable
+                        style={[styles.pickerOption, styles.pickerOptionRemove]}
+                        onPress={() => {
+                          setGroupPickerVisible(false);
+                          setExpandedSection(null);
+                          onAssignGroup && onAssignGroup(product.id, null, 'remove');
+                        }}
+                      >
+                        <Text style={styles.pickerOptionRemoveText}>Remove from all</Text>
+                        <X size={15} color={theme.colors.dangerMuted} />
+                      </Pressable>
+                    )}
+                  </View>
+                )}
+              </>
             )}
           </View>
         </Pressable>
       </Modal>
-    </View>
+      {/* Full Product Detail Modal */}
+      <Modal
+        visible={detailVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setDetailVisible(false)}
+      >
+        <Pressable style={styles.pickerBackdrop} onPress={() => setDetailVisible(false)}>
+          <View style={styles.detailCard} onStartShouldSetResponder={() => true}>
+            <View style={styles.detailImageWrap}>
+              {imageUrl ? (
+                <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+              ) : (
+                <View style={styles.imagePlaceholder}>
+                  <ShoppingBag size={42} color={theme.colors.mauve} />
+                </View>
+              )}
+              <Pressable style={styles.detailCloseBtn} onPress={() => setDetailVisible(false)}>
+                <X size={18} color="#FFFFFF" />
+              </Pressable>
+            </View>
+            <View style={styles.detailBody}>
+              {memberNames.length > 0 ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                  {memberNames.map((gName) => (
+                    <View key={gName} style={styles.groupBadge}>
+                      <Folder size={11} color={theme.colors.purpleDeep} />
+                      <Text style={styles.groupBadgeText}>{gName}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+              <Text style={styles.detailTitle}>{product.title || 'Untitled Product'}</Text>
+              <View style={styles.detailPriceGrid}>
+                <View style={styles.detailPriceBox}>
+                  <Text style={styles.detailPriceLabel}>Starting</Text>
+                  <Text style={styles.detailPriceVal}>
+                    {originalPrice !== null ? `${symbol}${Number(originalPrice).toFixed(2)}` : '—'}
+                  </Text>
+                </View>
+                <View style={styles.detailPriceBox}>
+                  <Text style={styles.detailPriceLabel}>Current</Text>
+                  <Text style={[styles.detailPriceVal, isPriceDropped && { color: theme.colors.successMint }]}>
+                    {currentPrice !== null ? `${symbol}${Number(currentPrice).toFixed(2)}` : 'Pending'}
+                  </Text>
+                </View>
+                <View style={styles.detailPriceBox}>
+                  <Text style={styles.detailPriceLabel}>Target</Text>
+                  <Text style={styles.detailPriceVal}>
+                    {targetPrice ? `${symbol}${Number(targetPrice).toFixed(2)}` : 'None'}
+                  </Text>
+                </View>
+              </View>
+              {safeProductUrl && (
+                <Pressable
+                  style={styles.detailStoreBtn}
+                  onPress={() => Linking.openURL(safeProductUrl)}
+                >
+                  <ExternalLink size={15} color="#FFFFFF" />
+                  <Text style={styles.detailStoreBtnText}>Open Store Page</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
+    </Pressable>
   );
 }
 
@@ -502,6 +647,13 @@ const styles = StyleSheet.create({
   pickerOptionTextActive: {
     color: '#FFFFFF',
   },
+  submenuWrap: {
+    marginLeft: 10,
+    paddingLeft: 10,
+    borderLeftWidth: 2,
+    borderLeftColor: theme.colors.borderSubtle,
+    gap: 6,
+  },
   newGroupForm: {
     flexDirection: 'row',
     gap: 8,
@@ -563,5 +715,72 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     fontSize: 12,
     fontWeight: '600',
+  },
+  detailCard: {
+    backgroundColor: theme.colors.bgSurface,
+    borderRadius: theme.radius.card,
+    overflow: 'hidden',
+    ...theme.shadows.modal,
+  },
+  detailImageWrap: {
+    width: '100%',
+    height: 220,
+    backgroundColor: theme.colors.bgSurfaceAlt,
+    position: 'relative',
+  },
+  detailCloseBtn: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(20, 12, 26, 0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailBody: {
+    padding: 16,
+  },
+  detailTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: theme.colors.textPrimary,
+    marginBottom: 12,
+  },
+  detailPriceGrid: {
+    flexDirection: 'row',
+    gap: 8,
+    backgroundColor: theme.colors.bgSurfaceAlt,
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 14,
+  },
+  detailPriceBox: {
+    flex: 1,
+  },
+  detailPriceLabel: {
+    fontSize: 11,
+    color: theme.colors.textSecondary,
+  },
+  detailPriceVal: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: theme.colors.purpleDeep,
+    marginTop: 2,
+  },
+  detailStoreBtn: {
+    backgroundColor: theme.colors.purpleDeep,
+    borderRadius: theme.radius.button,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  detailStoreBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
   },
 });

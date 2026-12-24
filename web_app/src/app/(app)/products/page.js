@@ -100,7 +100,19 @@ export default function ProductsPage() {
       await api.deleteGroup(groupId);
       setGroups((prev) => prev.filter((g) => g.id !== groupId));
       setProducts((prev) =>
-        prev.map((p) => (p.group_id === groupId ? { ...p, group_id: null, group_name: null } : p))
+        prev.map((p) => {
+          const remainingIds = (p.group_ids || (p.group_id ? [p.group_id] : [])).filter((id) => id !== groupId);
+          const remainingNames = groups
+            .filter((g) => remainingIds.includes(g.id))
+            .map((g) => g.name);
+          return {
+            ...p,
+            group_ids: remainingIds,
+            group_names: remainingNames,
+            group_id: remainingIds[0] ?? null,
+            group_name: remainingNames[0] ?? null,
+          };
+        })
       );
       if (selectedGroupId === groupId) setSelectedGroupId(null);
     } catch (err) {
@@ -131,9 +143,12 @@ export default function ProductsPage() {
       ? groups.find((g) => g.id === selectedGroupId) || null
       : null;
 
+  const productInGroup = (p, gid) =>
+    Array.isArray(p.group_ids) ? p.group_ids.includes(gid) : p.group_id === gid;
+
   const displayedSource =
     activeTab === "groups" && selectedGroup
-      ? products.filter((p) => p.group_id === selectedGroup.id)
+      ? products.filter((p) => productInGroup(p, selectedGroup.id))
       : products;
 
   const selectedMetrics = getGroupMetrics(displayedSource);
@@ -261,7 +276,7 @@ export default function ProductsPage() {
           ) : (
             <div className="products-grid">
               {groups.map((g) => {
-                const gItems = products.filter((p) => p.group_id === g.id);
+                const gItems = products.filter((p) => productInGroup(p, g.id));
                 const m = getGroupMetrics(gItems);
                 return (
                   <div

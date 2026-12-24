@@ -1,8 +1,15 @@
 from datetime import datetime
 
-from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, Table
 from sqlalchemy.orm import relationship
 from database import Base
+
+product_group_items = Table(
+    "product_group_items",
+    Base.metadata,
+    Column("product_id", Integer, ForeignKey("products.id", ondelete="CASCADE"), primary_key=True),
+    Column("group_id", Integer, ForeignKey("product_groups.id", ondelete="CASCADE"), primary_key=True),
+)
 
 class User(Base):
     __tablename__ = "users"
@@ -28,7 +35,7 @@ class ProductGroup(Base):
 
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     user = relationship("User", back_populates="product_groups")
-    products = relationship("Product", back_populates="group")
+    products = relationship("Product", secondary=product_group_items, back_populates="groups")
 
 
 class Product(Base):
@@ -47,11 +54,19 @@ class Product(Base):
     user_id = Column(Integer, ForeignKey("users.id"))
     user = relationship("User", back_populates="products")
     group_id = Column(Integer, ForeignKey("product_groups.id", ondelete="SET NULL"), nullable=True, index=True)
-    group = relationship("ProductGroup", back_populates="products")
+    groups = relationship("ProductGroup", secondary=product_group_items, back_populates="products")
+
+    @property
+    def group_ids(self):
+        return [g.id for g in self.groups]
+
+    @property
+    def group_names(self):
+        return [g.name for g in self.groups]
 
     @property
     def group_name(self):
-        return self.group.name if self.group else None
+        return self.groups[0].name if self.groups else None
 
 class DiscountCode(Base):
     __tablename__ = "discount_codes"

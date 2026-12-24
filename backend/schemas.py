@@ -32,6 +32,7 @@ class ProductGroup(ProductGroupBase):
 
 class ProductGroupAssign(BaseModel):
     group_id: Optional[int] = None
+    action: str = Field(default="add", pattern="^(add|remove|set)$")
 
 
 class ProductBase(BaseModel):
@@ -79,6 +80,8 @@ class Product(ProductBase):
     user_id: int
     group_id: Optional[int] = None
     group_name: Optional[str] = None
+    group_ids: List[int] = []
+    group_names: List[str] = []
 
     class Config:
         from_attributes = True

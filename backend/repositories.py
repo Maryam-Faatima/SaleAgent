@@ -76,6 +76,11 @@ class ProductGroupRepository:
             )
             .update({models.Product.group_id: None}, synchronize_session=False)
         )
+        self.db.execute(
+            models.product_group_items.delete().where(
+                models.product_group_items.c.group_id == group_id
+            )
+        )
         self.db.delete(group)
         self.db.commit()
         return True
@@ -89,6 +94,7 @@ class ProductRepository:
         from scraper import scrape_product_data
         from urllib.parse import urlparse
 
+        group = None
         if product_data.group_id is not None:
             group = ProductGroupRepository(self.db).get_one(product_data.group_id, user_id)
             if not group:
@@ -118,6 +124,8 @@ class ProductRepository:
             user_id=user_id,
             group_id=product_data.group_id,
         )
+        if group is not None:
+            db_product.groups.append(group)
         self.db.add(db_product)
         self.db.commit()
         self.db.refresh(db_product)
@@ -127,16 +135,23 @@ class ProductRepository:
     def get_by_user(self, user_id: int, group_id: Optional[int] = None) -> List[models.Product]:
         query = (
             self.db.query(models.Product)
-            .options(joinedload(models.Product.group))
+            .options(joinedload(models.Product.groups))
             .filter(models.Product.user_id == user_id)
         )
         if group_id is not None:
-            query = query.filter(models.Product.group_id == group_id)
+            query = query.filter(models.Product.groups.any(models.ProductGroup.id == group_id))
         return query.all()
 
-    def set_group(self, product_id: int, user_id: int, group_id: Optional[int]) -> Optional[models.Product]:
+    def set_group(
+        self,
+        product_id: int,
+        user_id: int,
+        group_id: Optional[int],
+        action: str = "add",
+    ) -> Optional[models.Product]:
         product = (
             self.db.query(models.Product)
+            .options(joinedload(models.Product.groups))
             .filter(
                 models.Product.id == product_id,
                 models.Product.user_id == user_id,
@@ -145,11 +160,30 @@ class ProductRepository:
         )
         if not product:
             return None
-        if group_id is not None:
+
+        if action == "remove":
+            if group_id is None:
+                product.groups.clear()
+            else:
+                product.groups = [g for g in product.groups if g.id != group_id]
+        elif action == "set":
+            if group_id is None:
+                product.groups.clear()
+            else:
+                group = ProductGroupRepository(self.db).get_one(group_id, user_id)
+                if not group:
+                    raise ValueError("Selected group was not found.")
+                product.groups = [group]
+        else:  # "add"
+            if group_id is None:
+                raise ValueError("Group ID is required to add to a group.")
             group = ProductGroupRepository(self.db).get_one(group_id, user_id)
             if not group:
                 raise ValueError("Selected group was not found.")
-        product.group_id = group_id
+            if all(g.id != group_id for g in product.groups):
+                product.groups.append(group)
+
+        product.group_id = product.groups[0].id if product.groups else None
         self.db.commit()
         self.db.refresh(product)
         return product

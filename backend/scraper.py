@@ -330,6 +330,33 @@ def _extract_from_soup(soup: BeautifulSoup, url: str) -> dict:
         if shopify_price is not None:
             result["price"] = shopify_price
 
+    # ── Price ─ Strategy 3.5: Explicit visible sale price override ──────────
+    # Many Shopify/e-commerce themes keep the regular/compare-at price in
+    # og:price:amount or JSON-LD while rendering the discounted sale price in
+    # .price-item--sale / .sale-price / .special-price. Prefer the visible
+    # active sale price when present and lower than the meta/JSON-LD price.
+    sale_selectors = [
+        {"class": re.compile(r'price-item--sale|price--sale|\bsale[-_]?price\b|\bspecial[-_]?price\b|\bfinal[-_]?price\b|pdp-price_color_orange', re.I)},
+    ]
+    for sel in sale_selectors:
+        for el in soup.find_all(attrs=sel):
+            if _is_strikethrough_or_old_price(el):
+                continue
+            text = el.get("content") or el.get("data-price") or el.get_text(" ", strip=True)
+            if not text:
+                continue
+            if re.search(r'%\s*off|free\s+shipping|save\s+\d', text, re.I) and not re.search(r'rs|pkr|usd|inr|[\$€£₹]', text, re.I):
+                continue
+            try:
+                sale_val = _parse_price(text)
+                if sale_val > 0 and (result["price"] is None or (sale_val < result["price"] and sale_val >= result["price"] * 0.15)):
+                    result["price"] = sale_val
+                    break
+            except Exception:
+                continue
+        if result["price"] is not None:
+            break
+
     # ── Price ─ Strategy 4: Common HTML & CSS selectors (sale/current first) ──
     if result["price"] is None:
         price_selectors = [

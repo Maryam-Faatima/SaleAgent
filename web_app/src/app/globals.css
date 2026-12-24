@@ -43,7 +43,7 @@
   --rose-dusty-dark: #f0abc9;
   --mauve: #b997b3;
   --purple-deep: #f4d8e8;
-  --purple-deep-2: #ffffff;
+  --purple-deep-2: #120b18;
   --text-primary: #f6edf3;
   --text-secondary: #b5a2b0;
   --border-subtle: #2d2138;
@@ -68,6 +68,14 @@
 
 [data-theme="dark"] .nav-link.active {
   background: #2a1936;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .code-pill,
+[data-theme="dark"] .card-dots-btn:hover,
+[data-theme="dark"] .card-dots-menu-item.active,
+[data-theme="dark"] .btn-outline:hover {
+  background: #4b2e52;
   color: #ffffff;
 }
 
@@ -991,8 +999,8 @@ input:focus, select:focus, textarea:focus {
 
 /* ─── Footer ─── */
 .app-footer {
-  background: var(--purple-deep-2);
-  color: var(--bg-surface-alt);
+  background: var(--footer-bg);
+  color: rgba(255, 255, 255, 0.85);
   padding: clamp(2.5rem, 5vw, 3.5rem) clamp(1.5rem, 4vw, 4rem);
   margin-top: auto;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -2102,4 +2110,13 @@ input:focus, select:focus, textarea:focus {
 
 [data-theme="dark"] .get-app-cta-banner {
   background: linear-gradient(135deg, #191022 0%, #2a1836 100%);
+}
+
+
+.card-dots-submenu {
+  margin-left: 0.45rem;
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--border-subtle);
+  margin-top: 0.25rem;
+  margin-bottom: 0.35rem;
 }

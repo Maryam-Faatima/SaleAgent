@@ -289,16 +289,28 @@ export default function App() {
       await deleteGroup(token, groupId);
       setGroups((prev) => prev.filter((g) => g.id !== groupId));
       setProducts((prev) =>
-        prev.map((p) => (p.group_id === groupId ? { ...p, group_id: null, group_name: null } : p))
+        prev.map((p) => {
+          const remainingIds = (p.group_ids || (p.group_id ? [p.group_id] : [])).filter((id) => id !== groupId);
+          const remainingNames = groups
+            .filter((g) => remainingIds.includes(g.id))
+            .map((g) => g.name);
+          return {
+            ...p,
+            group_ids: remainingIds,
+            group_names: remainingNames,
+            group_id: remainingIds[0] ?? null,
+            group_name: remainingNames[0] ?? null,
+          };
+        })
       );
     } catch (err) {
       Alert.alert("SalePop Error", "Failed to delete group.");
     }
   };
 
-  const handleAssignProductGroup = async (productId, groupId) => {
+  const handleAssignProductGroup = async (productId, groupId, action = "add") => {
     try {
-      const updated = await assignProductGroup(token, productId, groupId);
+      const updated = await assignProductGroup(token, productId, groupId, action);
       setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
     } catch (err) {
       Alert.alert("SalePop Error", "Failed to update product group.");
