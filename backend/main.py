@@ -1,5 +1,6 @@
+import hmac
 import os
-from fastapi import FastAPI, Depends, HTTPException, BackgroundTasks, Request
+from fastapi import FastAPI, Depends, HTTPException, BackgroundTasks, Request, Header
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import IntegrityError
@@ -15,6 +16,7 @@ from repositories import (
     DiscountCodeRepository,
     DeviceTokenRepository,
     NotificationRepository,
+    FeedbackRepository,
 )
 from scheduler import start_scheduler
 from contextlib import asynccontextmanager
@@ -336,4 +338,94 @@ def delete_notification(
     repo = NotificationRepository(db)
     if not repo.delete(notification_id, current_user.id):
         raise HTTPException(status_code=404, detail="Notification not found")
+    return {"ok": True}
+
+
+# ─── Feedback & Admin Portal ──────────────────────────────────────────────────
+
+_ADMIN_EMAILS = {
+    e.strip().lower()
+    for e in os.getenv("ADMIN_EMAIL", "maryam.faatim4@gmail.com,maryamfaatim4@gmail.com").split(",")
+    if e.strip()
+}
+_FEEDBACK_NOTIFY_EMAIL = next(iter(_ADMIN_EMAILS), "maryam.faatim4@gmail.com")
+_feedback_limiter = SimpleRateLimiter(max_requests=10, window_seconds=300)
+
+
+def _is_admin_user(current_user: models.User, x_admin_key: str | None) -> bool:
+    env_admin_key = os.getenv("ADMIN_KEY", "").strip()
+    if env_admin_key and x_admin_key and hmac.compare_digest(x_admin_key.strip(), env_admin_key):
+        return True
+    return (current_user.email or "").strip().lower() in _ADMIN_EMAILS
+
+
+@app.post("/feedback/", response_model=schemas.Feedback)
+def submit_feedback(
+    request: Request,
+    payload: schemas.FeedbackCreate,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    _enforce_rate_limit(_feedback_limiter, f"feedback:{current_user.id}:{_client_ip(request)}")
+    repo = FeedbackRepository(db)
+    fb = repo.create(current_user, payload)
+    from email_service import email_service
+    background_tasks.add_task(
+        email_service.send_feedback_notification,
+        _FEEDBACK_NOTIFY_EMAIL,
+        current_user.username,
+        current_user.email,
+        payload.category,
+        payload.rating,
+        payload.message,
+    )
+    return fb
+
+
+@app.get("/admin/me")
+def check_admin(
+    current_user: models.User = Depends(get_current_user),
+    x_admin_key: str | None = Header(default=None),
+):
+    return {"is_admin": _is_admin_user(current_user, x_admin_key)}
+
+
+@app.get("/admin/feedback", response_model=List[schemas.Feedback])
+def list_all_feedback(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+    x_admin_key: str | None = Header(default=None),
+):
+    if not _is_admin_user(current_user, x_admin_key):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return FeedbackRepository(db).get_all()
+
+
+@app.patch("/admin/feedback/{feedback_id}/resolve", response_model=schemas.Feedback)
+def resolve_feedback(
+    feedback_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+    x_admin_key: str | None = Header(default=None),
+):
+    if not _is_admin_user(current_user, x_admin_key):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    fb = FeedbackRepository(db).resolve(feedback_id)
+    if not fb:
+        raise HTTPException(status_code=404, detail="Feedback not found")
+    return fb
+
+
+@app.delete("/admin/feedback/{feedback_id}")
+def delete_feedback(
+    feedback_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+    x_admin_key: str | None = Header(default=None),
+):
+    if not _is_admin_user(current_user, x_admin_key):
+        raise HTTPException(status_code=403, detail="Admin access required")
+    if not FeedbackRepository(db).delete(feedback_id):
+        raise HTTPException(status_code=404, detail="Feedback not found")
     return {"ok": True}

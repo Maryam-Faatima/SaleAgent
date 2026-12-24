@@ -6,6 +6,8 @@ import { Search, Bell, Tag, TrendingDown, ArrowRight, ShoppingBag, Smartphone } 
 import Link from "next/link";
 import Auth from "../components/Auth";
 import Footer from "../components/Footer";
+import Story3DScene from "../components/Story3DScene";
+import { ThemeToggle } from "../components/ThemeProvider";
 
 function LandingContent() {
   const router = useRouter();
@@ -50,6 +52,7 @@ function LandingContent() {
           <span style={{ color: "#fff" }}>SalePop</span>
         </div>
         <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+          <ThemeToggle compact onDarkBg />
           <Link
             href="/get-app"
             style={{
@@ -98,33 +101,9 @@ function LandingContent() {
             </div>
           </div>
 
-          {/* Interactive 3D Floating Deal Stage */}
+          {/* Interactive 3D Storytelling Centerpiece */}
           <div className="hero-3d-stage" aria-hidden="true">
-            <div className="hero-3d-prism">
-              <div className="prism-face p-front">
-                <ShoppingBag size={36} color="#fff" />
-                <span>SalePop</span>
-              </div>
-              <div className="prism-face p-back">
-                <Tag size={32} color="#fff" />
-              </div>
-              <div className="prism-face p-right" />
-              <div className="prism-face p-left" />
-              <div className="prism-face p-top" />
-              <div className="prism-face p-bottom" />
-            </div>
-
-            <div className="hero-3d-float-card card-3d float-one">
-              <span className="float-pill">↓ 28% Drop</span>
-              <strong>Silk Wedding Ensemble</strong>
-              <span className="float-price">Rs 12,400</span>
-            </div>
-
-            <div className="hero-3d-float-card card-3d float-two">
-              <span className="float-pill hit">Target Hit!</span>
-              <strong>Minimalist Gold Watch</strong>
-              <span className="float-price">Rs 3,499</span>
-            </div>
+            <Story3DScene variant="hero" />
           </div>
         </div>
       </section>

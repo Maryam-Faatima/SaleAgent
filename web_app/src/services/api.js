@@ -165,5 +165,61 @@ export const api = {
       throw new Error(err.detail || "Reset password failed");
     }
     return res.json();
+  },
+
+  async submitFeedback(payload) {
+    const res = await fetch(`${API_URL}/feedback/`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error(await parseError(res, "Failed to submit feedback"));
+    return res.json();
+  },
+
+  async checkAdmin(adminKey = "") {
+    const res = await fetch(`${API_URL}/admin/me`, {
+      headers: {
+        ...getHeaders(),
+        ...(adminKey ? { "X-Admin-Key": adminKey } : {})
+      }
+    });
+    if (!res.ok) return { is_admin: false };
+    return res.json();
+  },
+
+  async fetchAdminFeedback(adminKey = "") {
+    const res = await fetch(`${API_URL}/admin/feedback`, {
+      headers: {
+        ...getHeaders(),
+        ...(adminKey ? { "X-Admin-Key": adminKey } : {})
+      }
+    });
+    if (!res.ok) throw new Error(await parseError(res, "Admin access required"));
+    return res.json();
+  },
+
+  async resolveAdminFeedback(id, adminKey = "") {
+    const res = await fetch(`${API_URL}/admin/feedback/${id}/resolve`, {
+      method: "PATCH",
+      headers: {
+        ...getHeaders(),
+        ...(adminKey ? { "X-Admin-Key": adminKey } : {})
+      }
+    });
+    if (!res.ok) throw new Error(await parseError(res, "Could not resolve feedback"));
+    return res.json();
+  },
+
+  async deleteAdminFeedback(id, adminKey = "") {
+    const res = await fetch(`${API_URL}/admin/feedback/${id}`, {
+      method: "DELETE",
+      headers: {
+        ...getHeaders(),
+        ...(adminKey ? { "X-Admin-Key": adminKey } : {})
+      }
+    });
+    if (!res.ok) throw new Error(await parseError(res, "Could not delete feedback"));
+    return true;
   }
 };

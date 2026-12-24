@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, Package, PlusCircle, Tag, Bell, User, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { LayoutDashboard, Package, PlusCircle, Tag, Bell, User, LogOut, PanelLeftClose, PanelLeftOpen, Moon, Sun } from "lucide-react";
+import { useTheme } from "./ThemeProvider";
 
 export default function Sidebar({ isOpen = true, isMobile = false, onToggle }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
+  const isDark = theme === "dark";
 
   const links = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -78,6 +81,23 @@ export default function Sidebar({ isOpen = true, isMobile = false, onToggle }) {
       </nav>
 
       <div className="sidebar-bottom">
+        <div className="nav-link-wrapper" style={{ marginBottom: "0.35rem" }}>
+          <button
+            type="button"
+            className="nav-link"
+            onClick={toggleTheme}
+            title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+          >
+            <div className="nav-icon-box">
+              {isDark ? <Sun size={18} /> : <Moon size={18} />}
+            </div>
+            <span className="link-label">{isDark ? "Light Mode" : "Dark Mode"}</span>
+          </button>
+          {!isOpen && !isMobile && (
+            <div className="sidebar-tooltip">{isDark ? "Light Mode" : "Dark Mode"}</div>
+          )}
+        </div>
+
         <div className="nav-link-wrapper">
           <button className="sidebar-logout-btn nav-link" onClick={handleLogout} title="Log Out">
             <div className="nav-icon-box">

@@ -1,20 +1,39 @@
+export const lightColors = {
+  bgBase: '#F7F2F4',
+  bgSurface: '#FFFFFF',
+  bgSurfaceAlt: '#F1E7EC',
+  roseDusty: '#C98CA3',
+  roseDustyDark: '#A96782',
+  mauve: '#8E6C88',
+  purpleDeep: '#4B2E52',
+  purpleDeep2: '#2E1B33',
+  textPrimary: '#2B1F2A',
+  textSecondary: '#6E5A69',
+  borderSubtle: '#E4D3DB',
+  successMint: '#7FAE93',
+  warningAmber: '#D9A56A',
+  dangerMuted: '#B85C6B',
+};
+
+export const darkColors = {
+  bgBase: '#0C0910',
+  bgSurface: '#15101B',
+  bgSurfaceAlt: '#1F1728',
+  roseDusty: '#E295B7',
+  roseDustyDark: '#F0ABC9',
+  mauve: '#B997B3',
+  purpleDeep: '#F4D8E8',
+  purpleDeep2: '#FFFFFF',
+  textPrimary: '#F6EDF3',
+  textSecondary: '#A895A3',
+  borderSubtle: '#2D2138',
+  successMint: '#7FCF9E',
+  warningAmber: '#E6B479',
+  dangerMuted: '#E07A8A',
+};
+
 export const theme = {
-  colors: {
-    bgBase: '#F7F2F4',
-    bgSurface: '#FFFFFF',
-    bgSurfaceAlt: '#F1E7EC',
-    roseDusty: '#C98CA3',
-    roseDustyDark: '#A96782',
-    mauve: '#8E6C88',
-    purpleDeep: '#4B2E52',
-    purpleDeep2: '#2E1B33',
-    textPrimary: '#2B1F2A',
-    textSecondary: '#6E5A69',
-    borderSubtle: '#E4D3DB',
-    successMint: '#7FAE93',
-    warningAmber: '#D9A56A',
-    dangerMuted: '#B85C6B',
-  },
+  colors: { ...lightColors },
   typography: {
     fontFamilyHeading: 'System', // Graceful fallback / serif option
     fontFamilyBody: 'System',
@@ -50,3 +69,7 @@ export const theme = {
     },
   },
 };
+
+export function applyThemeMode(isDark) {
+  Object.assign(theme.colors, isDark ? darkColors : lightColors);
+}

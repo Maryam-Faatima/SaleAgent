@@ -288,3 +288,47 @@ class NotificationRepository:
         )
         self.db.commit()
         return deleted
+
+
+class FeedbackRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def create(self, user: models.User, payload: schemas.FeedbackCreate) -> models.Feedback:
+        fb = models.Feedback(
+            user_id=user.id,
+            username=user.username,
+            email=user.email,
+            category=payload.category,
+            rating=payload.rating,
+            message=payload.message,
+        )
+        self.db.add(fb)
+        self.db.commit()
+        self.db.refresh(fb)
+        return fb
+
+    def get_all(self, limit: int = 200) -> List[models.Feedback]:
+        return (
+            self.db.query(models.Feedback)
+            .order_by(models.Feedback.created_at.desc())
+            .limit(limit)
+            .all()
+        )
+
+    def resolve(self, feedback_id: int) -> Optional[models.Feedback]:
+        fb = self.db.query(models.Feedback).filter(models.Feedback.id == feedback_id).first()
+        if not fb:
+            return None
+        fb.is_resolved = True
+        self.db.commit()
+        self.db.refresh(fb)
+        return fb
+
+    def delete(self, feedback_id: int) -> bool:
+        fb = self.db.query(models.Feedback).filter(models.Feedback.id == feedback_id).first()
+        if not fb:
+            return False
+        self.db.delete(fb)
+        self.db.commit()
+        return True

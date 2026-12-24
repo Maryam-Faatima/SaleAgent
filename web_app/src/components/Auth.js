@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Mail } from "lucide-react";
 import { api } from "../services/api";
+import Story3DScene from "./Story3DScene";
+import { ThemeToggle } from "./ThemeProvider";
 
 export default function Auth({ initialView = "login", onLogin, onBack }) {
   const router = useRouter();
@@ -89,22 +91,8 @@ export default function Auth({ initialView = "login", onLogin, onBack }) {
             Track your favorite items, save promo codes, and get instant notifications when prices hit your target.
           </p>
 
-          {/* 3D Floating Preview Showcase on Login / Signup */}
-          <div className="auth-3d-showcase" aria-hidden="true">
-            <div className="auth-3d-cube">
-              <span className="face front" />
-              <span className="face back" />
-              <span className="face right" />
-              <span className="face left" />
-              <span className="face top" />
-              <span className="face bottom" />
-            </div>
-            <div className="auth-3d-card">
-              <span className="auth-3d-badge">Live Alert</span>
-              <div className="auth-3d-title">Price dropped below target</div>
-              <div className="auth-3d-sub">Instant email &amp; mobile push</div>
-            </div>
-          </div>
+          {/* 3D Storytelling Beacon */}
+          <Story3DScene variant="auth" />
         </div>
         <div className="hero-footer-text">
           © {new Date().getFullYear()} SalePop by Maryam Fatima. Premium design system.
@@ -114,23 +102,25 @@ export default function Auth({ initialView = "login", onLogin, onBack }) {
       {/* Right Form Pane */}
       <div className="auth-form-pane">
         <div className="auth-card-wrapper card-3d">
-          {onBack && (
-            <button
-              onClick={onBack}
-              style={{
-                background: "none",
-                border: "none",
-                color: "var(--text-secondary)",
-                fontSize: "0.85rem",
-                fontWeight: 600,
-                cursor: "pointer",
-                padding: 0,
-                marginBottom: "1rem",
-              }}
-            >
-              ← Back to Home
-            </button>
-          )}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+            {onBack ? (
+              <button
+                onClick={onBack}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "var(--text-secondary)",
+                  fontSize: "0.85rem",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+              >
+                ← Back to Home
+              </button>
+            ) : <span />}
+            <ThemeToggle compact />
+          </div>
 
           <div className="auth-header">
             <h1>

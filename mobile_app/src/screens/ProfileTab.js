@@ -1,9 +1,31 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, Linking, Switch, TextInput, Alert } from 'react-native';
 import { theme } from '../constants/theme';
-import { Mail, Globe, Code, LogOut, Shield, Heart } from 'lucide-react-native';
+import { Mail, Globe, Code, LogOut, Moon, MessageSquareHeart, Send } from 'lucide-react-native';
+import { submitFeedback } from '../services/api';
 
-export function ProfileTab({ onSignOut }) {
+export function ProfileTab({ token, darkMode = false, onToggleDarkMode, onSignOut }) {
+  const [fbCategory, setFbCategory] = React.useState('general');
+  const [fbMessage, setFbMessage] = React.useState('');
+  const [sendingFb, setSendingFb] = React.useState(false);
+
+  const handleSendFeedback = async () => {
+    const trimmed = fbMessage.trim();
+    if (!trimmed || sendingFb) {
+      Alert.alert('Missing Feedback', 'Please enter a message before sending.');
+      return;
+    }
+    setSendingFb(true);
+    try {
+      await submitFeedback(token, { category: fbCategory, rating: 5, message: trimmed });
+      setFbMessage('');
+      Alert.alert('Thank You!', 'Your feedback has been sent to the developer.');
+    } catch (err) {
+      Alert.alert('SalePop Error', err.message || 'Failed to send feedback.');
+    } finally {
+      setSendingFb(false);
+    }
+  };
   const socialLinks = [
     {
       label: 'Email',
@@ -44,6 +66,64 @@ export function ProfileTab({ onSignOut }) {
             Created by <Text style={styles.authorName}>Maryam Fatima</Text>
           </Text>
         </View>
+      </View>
+
+      {/* Appearance Section */}
+      <Text style={styles.sectionHeader}>Appearance</Text>
+      <View style={styles.card}>
+        <View style={styles.toggleRow}>
+          <View style={styles.toggleLeft}>
+            <View style={styles.linkIconWrap}>
+              <Moon size={18} color={theme.colors.purpleDeep} />
+            </View>
+            <View>
+              <Text style={styles.toggleTitle}>Dark Mode</Text>
+              <Text style={styles.toggleSub}>Switch between light and obsidian theme</Text>
+            </View>
+          </View>
+          <Switch
+            value={darkMode}
+            onValueChange={onToggleDarkMode}
+            trackColor={{ false: theme.colors.borderSubtle, true: theme.colors.roseDusty }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+      </View>
+
+      {/* Send Feedback Section */}
+      <Text style={styles.sectionHeader}>Send Feedback</Text>
+      <View style={styles.card}>
+        <View style={styles.fbHeader}>
+          <MessageSquareHeart size={18} color={theme.colors.roseDusty} />
+          <Text style={styles.fbTitle}>Share an idea or report a store issue</Text>
+        </View>
+        <View style={styles.fbCats}>
+          {['feature', 'bug', 'scraper', 'general'].map((cat) => (
+            <Pressable
+              key={cat}
+              style={[styles.fbCatChip, fbCategory === cat && styles.fbCatChipActive]}
+              onPress={() => setFbCategory(cat)}
+            >
+              <Text style={[styles.fbCatText, fbCategory === cat && styles.fbCatTextActive]}>
+                {cat}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        <TextInput
+          style={styles.fbInput}
+          placeholder="Write your feedback..."
+          placeholderTextColor={theme.colors.textSecondary}
+          value={fbMessage}
+          onChangeText={setFbMessage}
+          multiline
+          numberOfLines={3}
+          maxLength={2000}
+        />
+        <Pressable style={styles.fbSendBtn} onPress={handleSendFeedback} disabled={sendingFb}>
+          <Send size={15} color="#FFFFFF" />
+          <Text style={styles.fbSendText}>{sendingFb ? 'Sending…' : 'Send Feedback'}</Text>
+        </Pressable>
       </View>
 
       {/* Developer / Connect Section */}
@@ -191,5 +271,90 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: theme.colors.dangerMuted,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  toggleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  toggleTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+  },
+  toggleSub: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+  },
+  fbHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  fbTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+  },
+  fbCats: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  fbCatChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: theme.colors.bgSurfaceAlt,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
+  },
+  fbCatChipActive: {
+    backgroundColor: theme.colors.purpleDeep,
+    borderColor: theme.colors.purpleDeep,
+  },
+  fbCatText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    textTransform: 'capitalize',
+  },
+  fbCatTextActive: {
+    color: '#FFFFFF',
+  },
+  fbInput: {
+    backgroundColor: theme.colors.bgSurfaceAlt,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 14,
+    color: theme.colors.textPrimary,
+    minHeight: 80,
+    textAlignVertical: 'top',
+    marginBottom: 10,
+  },
+  fbSendBtn: {
+    backgroundColor: theme.colors.purpleDeep,
+    borderRadius: 12,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  fbSendText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
   },
 });

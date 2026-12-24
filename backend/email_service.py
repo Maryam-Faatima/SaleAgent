@@ -176,6 +176,44 @@ class EmailService:
             html=html,
         )
 
+    # ─── User Feedback Notification to Admin ─────────────────────────────────
+
+    def send_feedback_notification(
+        self,
+        admin_email: str,
+        username: str,
+        user_email: str,
+        category: str,
+        rating: int | None,
+        message: str,
+    ) -> bool:
+        safe_user = html_lib.escape(username, quote=True)
+        safe_email = html_lib.escape(user_email, quote=True)
+        safe_cat = html_lib.escape(category, quote=True)
+        safe_msg = html_lib.escape(message, quote=True).replace("\n", "<br>")
+        stars = f"{rating}/5" if rating else "N/A"
+        html = f"""
+        <html>
+        <body style="margin:0;padding:0;background:#faf5f8;font-family:Arial,sans-serif;">
+          <div style="max-width:560px;margin:32px auto;background:#fff;border-radius:16px;padding:28px 32px;">
+            <h2 style="margin:0 0 12px;color:#4B2E52;">New SalePop Feedback</h2>
+            <p style="margin:0 0 8px;color:#6E5A69;font-size:14px;">
+              <strong>From:</strong> {safe_user} ({safe_email})<br>
+              <strong>Category:</strong> {safe_cat} · <strong>Rating:</strong> {stars}
+            </p>
+            <div style="background:#f7f2f4;border-radius:12px;padding:16px;color:#2B1F2A;font-size:14px;line-height:1.5;">
+              {safe_msg}
+            </div>
+          </div>
+        </body>
+        </html>
+        """
+        return self._send(
+            to=admin_email,
+            subject=f"[SalePop Feedback] {sanitize_header_value(category)} from {sanitize_header_value(username)}",
+            html=html,
+        )
+
 
 # Singleton instance — import this everywhere
 email_service = EmailService()

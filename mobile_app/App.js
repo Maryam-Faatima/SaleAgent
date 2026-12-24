@@ -20,7 +20,7 @@ import {
   clearReadNotifications,
   registerPushToken,
 } from "./src/services/api";
-import { theme } from "./src/constants/theme";
+import { theme, applyThemeMode } from "./src/constants/theme";
 
 // Screens & Navigation Components
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
@@ -36,6 +36,7 @@ import { AddCodeBottomSheet } from "./src/components/AddCodeBottomSheet";
 
 const TOKEN_KEY = "saleagent.auth.token";
 const ONBOARDING_KEY = "salepop.onboarding.done";
+const THEME_KEY = "salepop.theme.dark";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -85,6 +86,7 @@ export default function App() {
   const [token, setToken] = useState(null);
   const [booting, setBooting] = useState(true);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
 
   // Main Dashboard State
   const [activeTab, setActiveTab] = useState("dashboard");
@@ -123,6 +125,11 @@ export default function App() {
       try {
         const storedToken = await SecureStore.getItemAsync(TOKEN_KEY);
         const onboardingDone = await SecureStore.getItemAsync(ONBOARDING_KEY);
+        const storedTheme = await SecureStore.getItemAsync(THEME_KEY);
+        if (storedTheme === "true") {
+          applyThemeMode(true);
+          setDarkMode(true);
+        }
         if (storedToken) setToken(storedToken);
         if (onboardingDone) setHasCompletedOnboarding(true);
       } catch (e) {
@@ -232,6 +239,13 @@ export default function App() {
     setToken(null);
   };
 
+  const handleToggleDarkMode = async () => {
+    const next = !darkMode;
+    applyThemeMode(next);
+    setDarkMode(next);
+    await SecureStore.setItemAsync(THEME_KEY, next ? "true" : "false");
+  };
+
   const handleDeleteProduct = async (productId) => {
     try {
       await deleteProduct(token, productId);
@@ -306,7 +320,7 @@ export default function App() {
       <SafeAreaView style={styles.centerScreen}>
         <ActivityIndicator size="large" color={theme.colors.roseDusty} />
         <Text style={styles.loadingText}>Loading SalePop…</Text>
-        <StatusBar style="dark" />
+        <StatusBar style={darkMode ? "light" : "dark"} />
       </SafeAreaView>
     );
   }
@@ -316,7 +330,7 @@ export default function App() {
     return (
       <>
         <OnboardingScreen onFinish={handleFinishOnboarding} />
-        <StatusBar style="dark" />
+        <StatusBar style={darkMode ? "light" : "dark"} />
       </>
     );
   }
@@ -331,7 +345,7 @@ export default function App() {
     return (
       <>
         <AuthScreen onAuthenticated={handleAuthenticated} />
-        <StatusBar style="dark" />
+        <StatusBar style={darkMode ? "light" : "dark"} />
       </>
     );
   }
@@ -384,7 +398,12 @@ export default function App() {
           />
         )}
         {activeTab === "profile" && (
-          <ProfileTab onSignOut={handleSignOut} />
+          <ProfileTab
+            token={token}
+            darkMode={darkMode}
+            onToggleDarkMode={handleToggleDarkMode}
+            onSignOut={handleSignOut}
+          />
         )}
       </View>
 
@@ -411,7 +430,7 @@ export default function App() {
         onSuccess={loadAppData}
       />
 
-      <StatusBar style="dark" />
+      <StatusBar style={darkMode ? "light" : "dark"} />
     </SafeAreaView>
   );
 }

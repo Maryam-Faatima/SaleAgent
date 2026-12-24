@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * Global 3D enhancement layer + custom interactive cursor for SalePop web app.
- * - Custom cursor dot + trailing 3D ring (auto-disabled on coarse/touch pointers)
- * - Ambient floating 3D geometric prisms/gems across every page
- * - Mouse-reactive 3D perspective tilt on .card-3d / .product-card / .stat-card / .step-card / .feature-card
+ * Global interaction & depth layer:
+ * - Sleek custom interactive cursor (dot + trailing ring)
+ * - Live mouse-reactive 3D perspective tilt on cards
+ * - Subtle ambient radial depth glow (no cheesy spinning boxes)
  */
 export default function ThreeDEffects() {
   const dotRef = useRef(null);
@@ -48,18 +48,15 @@ export default function ThreeDEffects() {
         dotRef.current.classList.toggle("hovering", Boolean(target));
       }
 
-      // Live 3D tilt for cards under pointer
       const card = e.target?.closest?.(".card-3d, .product-card, .stat-card, .step-card, .feature-card");
       if (card) {
         const rect = card.getBoundingClientRect();
         const px = (e.clientX - rect.left) / Math.max(rect.width, 1);
         const py = (e.clientY - rect.top) / Math.max(rect.height, 1);
-        const ry = (px - 0.5) * 9; // deg
-        const rx = (0.5 - py) * 9; // deg
+        const ry = (px - 0.5) * 8;
+        const rx = (0.5 - py) * 8;
         card.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
         card.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
-        card.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
-        card.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
       }
     };
 
@@ -107,28 +104,7 @@ export default function ThreeDEffects() {
 
   return (
     <>
-      {/* Subtle 3D Ambient Floating Shapes on Every Page */}
-      <div className="ambient-3d-layer" aria-hidden="true">
-        <div className="ambient-3d-cube cube-a">
-          <span className="face front" />
-          <span className="face back" />
-          <span className="face right" />
-          <span className="face left" />
-          <span className="face top" />
-          <span className="face bottom" />
-        </div>
-        <div className="ambient-3d-cube cube-b">
-          <span className="face front" />
-          <span className="face back" />
-          <span className="face right" />
-          <span className="face left" />
-          <span className="face top" />
-          <span className="face bottom" />
-        </div>
-        <div className="ambient-3d-ring ring-a" />
-      </div>
-
-      {/* Custom Interactive Cursor */}
+      <div className="ambient-3d-glow" aria-hidden="true" />
       {enabled && (
         <>
           <div ref={ringRef} className="salepop-cursor-ring" aria-hidden="true" />

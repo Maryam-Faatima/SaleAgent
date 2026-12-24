@@ -189,3 +189,31 @@ class Notification(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class FeedbackCreate(BaseModel):
+    category: str = Field(default="general", min_length=1, max_length=40)
+    rating: Optional[int] = Field(default=5, ge=1, le=5)
+    message: str = Field(..., min_length=3, max_length=2000)
+
+    @field_validator("category", "message")
+    @classmethod
+    def clean_text(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be blank.")
+        return cleaned
+
+
+class Feedback(BaseModel):
+    id: int
+    username: str
+    email: str
+    category: str
+    rating: Optional[int] = None
+    message: str
+    is_resolved: bool
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
