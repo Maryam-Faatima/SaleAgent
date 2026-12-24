@@ -26,6 +26,28 @@ CURRENCY_SYMBOL_MAP = {
     "AUD": "AU$",
 }
 
+SYMBOL_TO_LOCALE = {
+    "Rs": ("PKR", "PK"),
+    "PKR": ("PKR", "PK"),
+    "₹": ("INR", "IN"),
+    "INR": ("INR", "IN"),
+    "$": ("USD", "US"),
+    "USD": ("USD", "US"),
+    "€": ("EUR", "DE"),
+    "EUR": ("EUR", "DE"),
+    "£": ("GBP", "GB"),
+    "GBP": ("GBP", "GB"),
+    "AED": ("AED", "AE"),
+    "CA$": ("CAD", "CA"),
+    "AU$": ("AUD", "AU"),
+}
+
+
+def _resolve_target_locale(url: str, expected_currency: str | None = None) -> tuple[str, str]:
+    """Return (currency_code, country_code) for Shopify/store localization cookies & params."""
+    sym = expected_currency or _guess_currency_from_url(url)
+    return SYMBOL_TO_LOCALE.get(sym, ("PKR", "PK"))
+
 
 def _guess_currency_from_url(url: str) -> str:
     url_lower = url.lower()
@@ -425,10 +447,15 @@ def _extract_from_soup(soup: BeautifulSoup, url: str) -> dict:
     return result
 
 
-async def _safe_http_get(url: str, headers: dict, timeout: float = 15.0) -> tuple[int | None, str | None, bytes | None]:
+async def _safe_http_get(
+    url: str,
+    headers: dict,
+    timeout: float = 15.0,
+    cookies: dict | None = None,
+) -> tuple[int | None, str | None, bytes | None]:
     """Perform an SSRF-safe GET with manual redirect validation and response size cap."""
     current_url = validate_product_url(url)
-    async with httpx.AsyncClient(follow_redirects=False) as client:
+    async with httpx.AsyncClient(follow_redirects=False, cookies=cookies) as client:
         for _ in range(MAX_REDIRECTS + 1):
             async with client.stream("GET", current_url, headers=headers, timeout=timeout) as resp:
                 if resp.status_code in (301, 302, 303, 307, 308):
@@ -455,19 +482,21 @@ async def _safe_http_get(url: str, headers: dict, timeout: float = 15.0) -> tupl
     raise ValueError("Too many redirects.")
 
 
-async def _scrape_shopify_json(url: str) -> dict:
+async def _scrape_shopify_json(url: str, expected_currency: str | None = None) -> dict:
     """For Shopify product URLs (/products/<handle>), fetch the public .json endpoint."""
     result = {"price": None, "title": None, "image_url": None, "currency_symbol": None}
     parsed = urlparse(url)
     if "/products/" not in parsed.path:
         return result
-    json_url = f"{parsed.scheme}://{parsed.netloc}{parsed.path.rstrip('/')}.json"
+    curr_code, country_code = _resolve_target_locale(url, expected_currency)
+    json_url = f"{parsed.scheme}://{parsed.netloc}{parsed.path.rstrip('/')}.json?currency={curr_code}&country={country_code}"
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
         "Accept": "application/json",
     }
+    cookies = {"cart_currency": curr_code, "localization": country_code}
     try:
-        status, _, body = await _safe_http_get(json_url, headers=headers, timeout=10.0)
+        status, _, body = await _safe_http_get(json_url, headers=headers, timeout=10.0, cookies=cookies)
         if status != 200 or not body:
             return result
         payload = json.loads(body)
@@ -508,7 +537,7 @@ def _find_windows_playwright_exe() -> str | None:
     return None
 
 
-async def _scrape_with_playwright(url: str) -> dict:
+async def _scrape_with_playwright(url: str, expected_currency: str | None = None) -> dict:
     """Use headless Chromium to render JS-heavy pages and extract data.
     Works on both Linux (Render) and Windows (local dev).
     """
@@ -545,6 +574,16 @@ async def _scrape_with_playwright(url: str) -> dict:
                 user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
                 viewport={"width": 1280, "height": 800},
             )
+            curr_code, country_code = _resolve_target_locale(url, expected_currency)
+            parsed_u = urlparse(url)
+            if parsed_u.hostname:
+                try:
+                    await context.add_cookies([
+                        {"name": "cart_currency", "value": curr_code, "domain": parsed_u.hostname, "path": "/"},
+                        {"name": "localization", "value": country_code, "domain": parsed_u.hostname, "path": "/"},
+                    ])
+                except Exception:
+                    pass
             page = await context.new_page()
 
             async def _safe_route(route):
@@ -579,7 +618,7 @@ async def _scrape_with_playwright(url: str) -> dict:
     return result
 
 
-async def _scrape_with_httpx(url: str) -> dict:
+async def _scrape_with_httpx(url: str, expected_currency: str | None = None) -> dict:
     """Fast HTTP-only scrape — works for server-side rendered pages."""
     # Do NOT send Accept-Encoding: br because brotli is not installed;
     # let httpx advertise only encodings it can decompress (gzip, deflate).
@@ -590,9 +629,11 @@ async def _scrape_with_httpx(url: str) -> dict:
         "Connection": "keep-alive",
         "Upgrade-Insecure-Requests": "1",
     }
+    curr_code, country_code = _resolve_target_locale(url, expected_currency)
+    cookies = {"cart_currency": curr_code, "localization": country_code}
     result = {"price": None, "title": None, "image_url": None, "currency_symbol": None}
     try:
-        status, enc, body = await _safe_http_get(url, headers=headers, timeout=15.0)
+        status, enc, body = await _safe_http_get(url, headers=headers, timeout=15.0, cookies=cookies)
         if status is None or status >= 400 or not body:
             print(f"[Scraper][httpx] status={status} encoding={enc} url={url}")
             return result
@@ -616,7 +657,7 @@ def _merge_scrape_results(primary: dict, fallback: dict) -> dict:
     return primary
 
 
-async def scrape_product_data(url: str) -> dict:
+async def scrape_product_data(url: str, expected_currency: str | None = None) -> dict:
     """
     Scrapes a product page using a multi-stage approach:
     1. Fast httpx HTML scrape (SSR pages)
@@ -627,45 +668,54 @@ async def scrape_product_data(url: str) -> dict:
     safe_url = validate_product_url(url)
 
     # Stage 1: Try fast HTTP scrape
-    result = await _scrape_with_httpx(safe_url)
+    result = await _scrape_with_httpx(safe_url, expected_currency=expected_currency)
 
     # Stage 2: If Shopify product URL and still missing price/image, try .json endpoint
     if (result["price"] is None or not result["image_url"]) and "/products/" in urlparse(safe_url).path:
-        shopify_result = await _scrape_shopify_json(safe_url)
+        shopify_result = await _scrape_shopify_json(safe_url, expected_currency=expected_currency)
         result = _merge_scrape_results(result, shopify_result)
 
     # Stage 3: If we still have no price OR no image, use Playwright
     if result["price"] is None or not result["image_url"]:
         print(f"[Scraper] incomplete (price={result['price']}, image={bool(result['image_url'])}), trying Playwright...")
-        pw_result = await _scrape_with_playwright(safe_url)
+        pw_result = await _scrape_with_playwright(safe_url, expected_currency=expected_currency)
         result = _merge_scrape_results(result, pw_result)
 
     # Final currency fallback
     if not result["currency_symbol"]:
-        result["currency_symbol"] = _guess_currency_from_url(safe_url)
+        result["currency_symbol"] = expected_currency or _guess_currency_from_url(safe_url)
 
     return result
 
 
 # Keep backward-compatible alias used by the scheduler
-async def scrape_price(url: str):
+async def scrape_price(url: str, expected_currency: str | None = None):
     """Returns just the price float (or None) without wasting time on Playwright if price is already found."""
+    data = await scrape_price_and_currency(url, expected_currency=expected_currency)
+    return data["price"]
+
+
+async def scrape_price_and_currency(url: str, expected_currency: str | None = None) -> dict:
+    """Returns {'price': float|None, 'currency_symbol': str|None} with target-locale cookies."""
     safe_url = validate_product_url(url)
 
     # Stage 1: Fast HTTP HTML scrape
-    result = await _scrape_with_httpx(safe_url)
+    result = await _scrape_with_httpx(safe_url, expected_currency=expected_currency)
     if result["price"] is not None:
-        return result["price"]
+        return {"price": result["price"], "currency_symbol": result["currency_symbol"]}
 
     # Stage 2: Shopify public .json endpoint
     if "/products/" in urlparse(safe_url).path:
-        shopify_result = await _scrape_shopify_json(safe_url)
+        shopify_result = await _scrape_shopify_json(safe_url, expected_currency=expected_currency)
         if shopify_result["price"] is not None:
-            return shopify_result["price"]
+            return {
+                "price": shopify_result["price"],
+                "currency_symbol": expected_currency or _guess_currency_from_url(safe_url),
+            }
 
     # Stage 3: Playwright headless Chromium fallback
-    pw_result = await _scrape_with_playwright(safe_url)
-    return pw_result["price"]
+    pw_result = await _scrape_with_playwright(safe_url, expected_currency=expected_currency)
+    return {"price": pw_result["price"], "currency_symbol": pw_result["currency_symbol"]}
 
 
 async def check_prices(db: Session, user_id: int | None = None) -> dict:
@@ -686,13 +736,33 @@ async def check_prices(db: Session, user_id: int | None = None) -> dict:
 
     for product in products:
         checked += 1
+        expected_sym = getattr(product, "currency_symbol", None) or "Rs"
         try:
-            new_price = await scrape_price(product.url)
+            scraped = await scrape_price_and_currency(product.url, expected_currency=expected_sym)
+            new_price = scraped.get("price")
+            scraped_sym = scraped.get("currency_symbol")
         except Exception as e:
             print(f"[Scraper] Error scraping product {product.id} ({product.url}): {e}")
             continue
         if new_price is None:
             print(f"[Scraper] No price found for product {product.id} ({product.url})")
+            continue
+
+        # Guard 1: Reject foreign-currency conversions (e.g. Render US IP returning USD "$" for an "Rs" product)
+        if scraped_sym and expected_sym and scraped_sym != expected_sym:
+            print(
+                f"[Scraper] Skipping product {product.id}: currency mismatch "
+                f"(expected {expected_sym}, got {scraped_sym} {new_price})"
+            )
+            continue
+
+        # Guard 2: Reject implausible >90% single-step drops against initial_price (geolocation/cent glitch)
+        baseline = product.initial_price or product.current_price
+        if baseline and baseline > 0 and new_price < baseline * 0.1:
+            print(
+                f"[Scraper] Skipping product {product.id}: implausible drop "
+                f"{baseline} -> {new_price} (likely currency/geolocation mismatch)"
+            )
             continue
 
         prev_price = product.current_price
