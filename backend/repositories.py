@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 import models
 import schemas
 from typing import List, Optional
@@ -34,6 +34,53 @@ class UserRepository:
         self.db.refresh(db_user)
         return db_user
 
+class ProductGroupRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def create(self, group_data: schemas.ProductGroupCreate, user_id: int) -> models.ProductGroup:
+        group = models.ProductGroup(name=group_data.name, user_id=user_id)
+        self.db.add(group)
+        self.db.commit()
+        self.db.refresh(group)
+        return group
+
+    def get_by_user(self, user_id: int) -> List[models.ProductGroup]:
+        return (
+            self.db.query(models.ProductGroup)
+            .filter(models.ProductGroup.user_id == user_id)
+            .order_by(models.ProductGroup.name.asc())
+            .all()
+        )
+
+    def get_one(self, group_id: int, user_id: int) -> Optional[models.ProductGroup]:
+        return (
+            self.db.query(models.ProductGroup)
+            .filter(
+                models.ProductGroup.id == group_id,
+                models.ProductGroup.user_id == user_id,
+            )
+            .first()
+        )
+
+    def delete(self, group_id: int, user_id: int) -> bool:
+        group = self.get_one(group_id, user_id)
+        if not group:
+            return False
+        # Unlink products so they remain in "All Items"
+        (
+            self.db.query(models.Product)
+            .filter(
+                models.Product.group_id == group_id,
+                models.Product.user_id == user_id,
+            )
+            .update({models.Product.group_id: None}, synchronize_session=False)
+        )
+        self.db.delete(group)
+        self.db.commit()
+        return True
+
+
 class ProductRepository:
     def __init__(self, db: Session):
         self.db = db
@@ -41,6 +88,11 @@ class ProductRepository:
     async def create_product(self, product_data: schemas.ProductCreate, user_id: int) -> models.Product:
         from scraper import scrape_product_data
         from urllib.parse import urlparse
+
+        if product_data.group_id is not None:
+            group = ProductGroupRepository(self.db).get_one(product_data.group_id, user_id)
+            if not group:
+                raise ValueError("Selected group was not found.")
 
         # Scrape title, image, and price in one HTTP request
         scraped = await scrape_product_data(product_data.url)
@@ -63,7 +115,8 @@ class ProductRepository:
             target_price=product_data.target_price,
             initial_price=initial_price,
             current_price=initial_price,
-            user_id=user_id
+            user_id=user_id,
+            group_id=product_data.group_id,
         )
         self.db.add(db_product)
         self.db.commit()
@@ -71,8 +124,35 @@ class ProductRepository:
         return db_product
 
 
-    def get_by_user(self, user_id: int) -> List[models.Product]:
-        return self.db.query(models.Product).filter(models.Product.user_id == user_id).all()
+    def get_by_user(self, user_id: int, group_id: Optional[int] = None) -> List[models.Product]:
+        query = (
+            self.db.query(models.Product)
+            .options(joinedload(models.Product.group))
+            .filter(models.Product.user_id == user_id)
+        )
+        if group_id is not None:
+            query = query.filter(models.Product.group_id == group_id)
+        return query.all()
+
+    def set_group(self, product_id: int, user_id: int, group_id: Optional[int]) -> Optional[models.Product]:
+        product = (
+            self.db.query(models.Product)
+            .filter(
+                models.Product.id == product_id,
+                models.Product.user_id == user_id,
+            )
+            .first()
+        )
+        if not product:
+            return None
+        if group_id is not None:
+            group = ProductGroupRepository(self.db).get_one(group_id, user_id)
+            if not group:
+                raise ValueError("Selected group was not found.")
+        product.group_id = group_id
+        self.db.commit()
+        self.db.refresh(product)
+        return product
 
     def delete(self, product_id: int, user_id: int) -> bool:
         product = self.db.query(models.Product).filter(

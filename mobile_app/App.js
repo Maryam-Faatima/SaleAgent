@@ -7,6 +7,10 @@ import * as Device from "expo-device";
 import Constants from "expo-constants";
 import {
   fetchProducts,
+  fetchGroups,
+  createGroup,
+  deleteGroup,
+  assignProductGroup,
   fetchCodes,
   fetchNotifications,
   deleteProduct,
@@ -86,6 +90,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [loadingData, setLoadingData] = useState(true);
   const [products, setProducts] = useState([]);
+  const [groups, setGroups] = useState([]);
   const [codes, setCodes] = useState([]);
   const [notifications, setNotifications] = useState([]);
 
@@ -134,12 +139,14 @@ export default function App() {
     if (!token) return;
     setLoadingData(true);
     try {
-      const [prods, cds, notifs] = await Promise.all([
+      const [prods, grps, cds, notifs] = await Promise.all([
         fetchProducts(token).catch(() => []),
+        fetchGroups(token).catch(() => []),
         fetchCodes(token).catch(() => []),
         fetchNotifications(token).catch(() => []),
       ]);
       setProducts(prods || []);
+      setGroups(grps || []);
       setCodes(cds || []);
       setNotifications(notifs || []);
     } catch (err) {
@@ -234,6 +241,38 @@ export default function App() {
     }
   };
 
+  const handleCreateGroup = async (name) => {
+    try {
+      const created = await createGroup(token, name);
+      setGroups((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+      return created;
+    } catch (err) {
+      Alert.alert("SalePop Error", err.message || "Failed to create group.");
+      return null;
+    }
+  };
+
+  const handleDeleteGroup = async (groupId) => {
+    try {
+      await deleteGroup(token, groupId);
+      setGroups((prev) => prev.filter((g) => g.id !== groupId));
+      setProducts((prev) =>
+        prev.map((p) => (p.group_id === groupId ? { ...p, group_id: null, group_name: null } : p))
+      );
+    } catch (err) {
+      Alert.alert("SalePop Error", "Failed to delete group.");
+    }
+  };
+
+  const handleAssignProductGroup = async (productId, groupId) => {
+    try {
+      const updated = await assignProductGroup(token, productId, groupId);
+      setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    } catch (err) {
+      Alert.alert("SalePop Error", "Failed to update product group.");
+    }
+  };
+
   const handleDeleteCode = async (codeId) => {
     try {
       await deleteCode(token, codeId);
@@ -315,9 +354,13 @@ export default function App() {
         {activeTab === "products" && (
           <ProductsTab
             products={products}
+            groups={groups}
             loading={loadingData}
             onRefresh={loadAppData}
             onDeleteProduct={handleDeleteProduct}
+            onCreateGroup={handleCreateGroup}
+            onDeleteGroup={handleDeleteGroup}
+            onAssignProductGroup={handleAssignProductGroup}
             onOpenAddProduct={() => setAddProductVisible(true)}
           />
         )}
@@ -357,6 +400,7 @@ export default function App() {
         visible={addProductVisible}
         onClose={() => setAddProductVisible(false)}
         token={token}
+        groups={groups}
         onSuccess={loadAppData}
       />
 

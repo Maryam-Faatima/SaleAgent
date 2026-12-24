@@ -69,6 +69,38 @@ export async function deleteProduct(token, id) {
   return request(`/products/${id}`, { method: "DELETE" }, token);
 }
 
+export async function fetchGroups(token) {
+  return request("/groups/", {}, token);
+}
+
+export async function createGroup(token, name) {
+  return request(
+    "/groups/",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    },
+    token,
+  );
+}
+
+export async function deleteGroup(token, id) {
+  return request(`/groups/${id}`, { method: "DELETE" }, token);
+}
+
+export async function assignProductGroup(token, productId, groupId) {
+  return request(
+    `/products/${productId}/group`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ group_id: groupId }),
+    },
+    token,
+  );
+}
+
 export async function fetchCodes(token) {
   return request("/discount_codes/", {}, token);
 }

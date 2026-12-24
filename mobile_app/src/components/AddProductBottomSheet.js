@@ -3,10 +3,11 @@ import { View, Text, StyleSheet, Modal, Pressable, TextInput, ActivityIndicator,
 import { theme } from '../constants/theme';
 import { trackProduct } from '../services/api';
 
-export function AddProductBottomSheet({ visible, onClose, token, onSuccess }) {
+export function AddProductBottomSheet({ visible, onClose, token, groups = [], onSuccess }) {
   const [url, setUrl] = React.useState('');
   const [title, setTitle] = React.useState('');
   const [targetPrice, setTargetPrice] = React.useState('');
+  const [groupId, setGroupId] = React.useState(null);
   const [loading, setLoading] = React.useState(false);
 
   const handleSubmit = async () => {
@@ -21,10 +22,12 @@ export function AddProductBottomSheet({ visible, onClose, token, onSuccess }) {
         url: url.trim(),
         title: title.trim() || undefined,
         target_price: targetPrice ? parseFloat(targetPrice) : null,
+        group_id: groupId,
       });
       setUrl('');
       setTitle('');
       setTargetPrice('');
+      setGroupId(null);
       onSuccess();
       onClose();
     } catch (error) {
@@ -90,6 +93,33 @@ export function AddProductBottomSheet({ visible, onClose, token, onSuccess }) {
                 keyboardType="decimal-pad"
               />
             </View>
+
+            {groups.length > 0 && (
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Group (Optional)</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  <Pressable
+                    style={[styles.groupChip, groupId === null && styles.groupChipActive]}
+                    onPress={() => setGroupId(null)}
+                  >
+                    <Text style={[styles.groupChipText, groupId === null && styles.groupChipTextActive]}>
+                      All Items only
+                    </Text>
+                  </Pressable>
+                  {groups.map((g) => (
+                    <Pressable
+                      key={g.id}
+                      style={[styles.groupChip, groupId === g.id && styles.groupChipActive]}
+                      onPress={() => setGroupId(g.id)}
+                    >
+                      <Text style={[styles.groupChipText, groupId === g.id && styles.groupChipTextActive]}>
+                        {g.name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
 
             <View style={styles.buttonRow}>
               <Pressable style={[styles.btn, styles.btnCancel]} onPress={onClose} disabled={loading}>
@@ -198,5 +228,25 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 15,
+  },
+  groupChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: theme.colors.bgSurfaceAlt,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
+  },
+  groupChipActive: {
+    backgroundColor: theme.colors.purpleDeep,
+    borderColor: theme.colors.purpleDeep,
+  },
+  groupChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
+  },
+  groupChipTextActive: {
+    color: '#FFFFFF',
   },
 });

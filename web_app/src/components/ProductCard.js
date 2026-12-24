@@ -2,10 +2,25 @@ import { useState } from "react";
 import { Trash2, RotateCcw, ShoppingBag, CheckCircle, ExternalLink } from "lucide-react";
 import { api } from "../services/api";
 
-export default function ProductCard({ product, onDeleteSuccess }) {
+export default function ProductCard({ product, onDeleteSuccess, groups = [], onGroupChange }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [imgError, setImgError] = useState(false);
+  const [updatingGroup, setUpdatingGroup] = useState(false);
+
+  const handleGroupSelect = async (e) => {
+    const val = e.target.value;
+    const nextGroupId = val === "" ? null : Number(val);
+    setUpdatingGroup(true);
+    try {
+      const updated = await api.assignProductGroup(product.id, nextGroupId);
+      if (onGroupChange) onGroupChange(updated);
+    } catch (err) {
+      console.error("Failed to update group:", err);
+    } finally {
+      setUpdatingGroup(false);
+    }
+  };
 
   const imageUrl = !imgError ? (product.image_url || null) : null;
   const originalPrice = product.initial_price || product.original_price || null;
@@ -180,7 +195,30 @@ export default function ProductCard({ product, onDeleteSuccess }) {
       </div>
 
       {/* Actions */}
-      <div className="card-actions">
+      <div className="card-actions" style={{ justifyContent: "space-between", gap: "0.5rem" }}>
+        {groups.length > 0 ? (
+          <select
+            value={product.group_id ?? ""}
+            onChange={handleGroupSelect}
+            disabled={updatingGroup}
+            aria-label="Product group"
+            style={{
+              width: "auto",
+              maxWidth: "150px",
+              fontSize: "0.78rem",
+              padding: "0.25rem 0.5rem",
+              borderRadius: 8,
+            }}
+          >
+            <option value="">No Group</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        ) : <span />}
+
         {confirmingDelete ? (
           <div className="inline-remove-confirm">
             <span>Remove?</span>

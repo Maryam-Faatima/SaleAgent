@@ -1,12 +1,13 @@
 import React from 'react';
-import { View, Text, StyleSheet, Image, Pressable, Linking } from 'react-native';
+import { View, Text, StyleSheet, Image, Pressable, Linking, Modal } from 'react-native';
 import { theme } from '../constants/theme';
-import { ShoppingBag, CheckCircle, ExternalLink, Trash2 } from 'lucide-react-native';
+import { ShoppingBag, CheckCircle, ExternalLink, Trash2, Folder } from 'lucide-react-native';
 
-export function ProductCard({ product, onDelete }) {
+export function ProductCard({ product, onDelete, groups = [], onAssignGroup }) {
   const [imgError, setImgError] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const [groupPickerVisible, setGroupPickerVisible] = React.useState(false);
 
   const handleConfirmDelete = async () => {
     if (deleting) return;
@@ -144,6 +145,14 @@ export function ProductCard({ product, onDelete }) {
 
         {/* Actions */}
         <View style={styles.cardActions}>
+          {onAssignGroup && (
+            <Pressable style={styles.groupPillBtn} onPress={() => setGroupPickerVisible(true)}>
+              <Folder size={12} color={theme.colors.purpleDeep} />
+              <Text style={styles.groupPillText} numberOfLines={1}>
+                {product.group_name || (groups.length > 0 ? 'Add to Group' : 'No Group')}
+              </Text>
+            </Pressable>
+          )}
           {confirming ? (
             <View style={styles.confirmRow}>
               <Text style={styles.confirmText}>Remove?</Text>
@@ -165,6 +174,48 @@ export function ProductCard({ product, onDelete }) {
           )}
         </View>
       </View>
+
+      {/* Group Picker Modal */}
+      <Modal
+        visible={groupPickerVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setGroupPickerVisible(false)}
+      >
+        <Pressable style={styles.pickerBackdrop} onPress={() => setGroupPickerVisible(false)}>
+          <View style={styles.pickerCard} onStartShouldSetResponder={() => true}>
+            <Text style={styles.pickerTitle}>Assign to Group</Text>
+            <Pressable
+              style={[styles.pickerOption, !product.group_id && styles.pickerOptionActive]}
+              onPress={() => {
+                setGroupPickerVisible(false);
+                onAssignGroup && onAssignGroup(product.id, null);
+              }}
+            >
+              <Text style={[styles.pickerOptionText, !product.group_id && styles.pickerOptionTextActive]}>
+                No Group (All Items only)
+              </Text>
+            </Pressable>
+            {groups.map((g) => {
+              const active = product.group_id === g.id;
+              return (
+                <Pressable
+                  key={g.id}
+                  style={[styles.pickerOption, active && styles.pickerOptionActive]}
+                  onPress={() => {
+                    setGroupPickerVisible(false);
+                    onAssignGroup && onAssignGroup(product.id, g.id);
+                  }}
+                >
+                  <Text style={[styles.pickerOptionText, active && styles.pickerOptionTextActive]}>
+                    {g.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -296,7 +347,60 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: theme.colors.bgSurfaceAlt,
-    alignItems: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  groupPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: theme.colors.bgSurfaceAlt,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: theme.radius.pill,
+    maxWidth: 160,
+  },
+  groupPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: theme.colors.purpleDeep,
+  },
+  pickerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(46, 27, 51, 0.5)',
+    justifyContent: 'center',
+    padding: 28,
+  },
+  pickerCard: {
+    backgroundColor: theme.colors.bgSurface,
+    borderRadius: theme.radius.card,
+    padding: 16,
+    gap: 8,
+    ...theme.shadows.modal,
+  },
+  pickerTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: theme.colors.purpleDeep,
+    marginBottom: 4,
+  },
+  pickerOption: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: theme.colors.bgSurfaceAlt,
+  },
+  pickerOptionActive: {
+    backgroundColor: theme.colors.purpleDeep,
+  },
+  pickerOptionText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
+  },
+  pickerOptionTextActive: {
+    color: '#FFFFFF',
   },
   deleteBtn: {
     padding: 6,

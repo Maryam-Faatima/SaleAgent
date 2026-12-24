@@ -13,9 +13,23 @@ class User(Base):
     hashed_password = Column(String)
     
     products = relationship("Product", back_populates="user")
+    product_groups = relationship("ProductGroup", back_populates="user", cascade="all, delete-orphan")
     discount_codes = relationship("DiscountCode", back_populates="user")
     device_tokens = relationship("DeviceToken", back_populates="user", cascade="all, delete-orphan")
     notifications = relationship("Notification", back_populates="user", cascade="all, delete-orphan")
+
+
+class ProductGroup(Base):
+    __tablename__ = "product_groups"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    user = relationship("User", back_populates="product_groups")
+    products = relationship("Product", back_populates="group")
+
 
 class Product(Base):
     __tablename__ = "products"
@@ -32,6 +46,12 @@ class Product(Base):
     
     user_id = Column(Integer, ForeignKey("users.id"))
     user = relationship("User", back_populates="products")
+    group_id = Column(Integer, ForeignKey("product_groups.id", ondelete="SET NULL"), nullable=True, index=True)
+    group = relationship("ProductGroup", back_populates="products")
+
+    @property
+    def group_name(self):
+        return self.group.name if self.group else None
 
 class DiscountCode(Base):
     __tablename__ = "discount_codes"

@@ -8,6 +8,32 @@ from security import is_valid_email, is_safe_http_url, MAX_URL_LENGTH
 USERNAME_RE = re.compile(r"^[A-Za-z0-9._-]{3,50}$")
 
 
+class ProductGroupBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+
+
+class ProductGroupCreate(ProductGroupBase):
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Group name cannot be blank.")
+        return cleaned
+
+
+class ProductGroup(ProductGroupBase):
+    id: int
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ProductGroupAssign(BaseModel):
+    group_id: Optional[int] = None
+
+
 class ProductBase(BaseModel):
     url: str = Field(..., min_length=1, max_length=MAX_URL_LENGTH)
     title: Optional[str] = Field(default=None, max_length=300)
@@ -15,6 +41,8 @@ class ProductBase(BaseModel):
 
 
 class ProductCreate(ProductBase):
+    group_id: Optional[int] = None
+
     @field_validator("url")
     @classmethod
     def check_url(cls, v: str) -> str:
@@ -49,6 +77,8 @@ class Product(ProductBase):
     current_price: Optional[float] = None
     is_active: bool
     user_id: int
+    group_id: Optional[int] = None
+    group_name: Optional[str] = None
 
     class Config:
         from_attributes = True

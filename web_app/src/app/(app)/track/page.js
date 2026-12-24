@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Link2, DollarSign, FileText } from "lucide-react";
 import { api } from "../../../services/api";
@@ -10,8 +10,14 @@ export default function TrackPage() {
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
   const [targetPrice, setTargetPrice] = useState("");
+  const [groupId, setGroupId] = useState("");
+  const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    api.fetchGroups().then((g) => setGroups(g || [])).catch(() => {});
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -24,6 +30,7 @@ export default function TrackPage() {
       const payload = { url };
       if (title.trim()) payload.title = title.trim();
       if (targetPrice) payload.target_price = parseFloat(targetPrice);
+      if (groupId) payload.group_id = Number(groupId);
 
       await api.trackProduct(payload);
       router.push("/products");
@@ -143,6 +150,23 @@ export default function TrackPage() {
               />
             </div>
           </div>
+
+          {/* Group — optional */}
+          {groups.length > 0 && (
+            <div className="input-group">
+              <label>
+                Group <span style={{ color: "var(--text-secondary)", fontWeight: 400 }}>(optional — item still stays in All Items)</span>
+              </label>
+              <select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+                <option value="">No Group (All Items only)</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <button
             type="submit"

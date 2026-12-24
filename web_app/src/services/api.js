@@ -79,6 +79,41 @@ export const api = {
     return true;
   },
 
+  async fetchGroups() {
+    const res = await fetch(`${API_URL}/groups/`, { headers: getHeaders() });
+    if (!res.ok) return [];
+    return await res.json();
+  },
+
+  async createGroup(name) {
+    const res = await fetch(`${API_URL}/groups/`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ name })
+    });
+    if (!res.ok) throw new Error(await parseError(res, "Could not create group"));
+    return res.json();
+  },
+
+  async deleteGroup(id) {
+    const res = await fetch(`${API_URL}/groups/${id}`, {
+      method: "DELETE",
+      headers: getHeaders()
+    });
+    if (!res.ok && res.status !== 204) throw new Error("Could not delete group");
+    return true;
+  },
+
+  async assignProductGroup(productId, groupId) {
+    const res = await fetch(`${API_URL}/products/${productId}/group`, {
+      method: "PATCH",
+      headers: getHeaders(),
+      body: JSON.stringify({ group_id: groupId })
+    });
+    if (!res.ok) throw new Error(await parseError(res, "Could not update product group"));
+    return res.json();
+  },
+
   async fetchCodes() {
     const res = await fetch(`${API_URL}/discount_codes/`, { headers: getHeaders() });
     if (!res.ok) return [];

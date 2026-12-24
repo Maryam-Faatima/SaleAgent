@@ -8,7 +8,14 @@ from typing import List
 
 import models, schemas, database
 from database import engine, get_db
-from repositories import UserRepository, ProductRepository, DiscountCodeRepository, DeviceTokenRepository, NotificationRepository
+from repositories import (
+    UserRepository,
+    ProductRepository,
+    ProductGroupRepository,
+    DiscountCodeRepository,
+    DeviceTokenRepository,
+    NotificationRepository,
+)
 from scheduler import start_scheduler
 from contextlib import asynccontextmanager
 from auth import verify_password, create_access_token, get_current_user
@@ -46,6 +53,8 @@ def _run_migrations():
                 conn.execute(text("ALTER TABLE products ADD COLUMN image_url VARCHAR"))
             if "currency_symbol" not in existing_columns:
                 conn.execute(text("ALTER TABLE products ADD COLUMN currency_symbol VARCHAR DEFAULT 'Rs'"))
+            if "group_id" not in existing_columns:
+                conn.execute(text("ALTER TABLE products ADD COLUMN group_id INTEGER"))
             conn.commit()
     except Exception as e:
         print(f"[Migration] Note during table migration: {e}")
@@ -173,9 +182,61 @@ async def track_product(
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/products/", response_model=List[schemas.Product])
-def get_products(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+def get_products(
+    group_id: int | None = None,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
     product_repo = ProductRepository(db)
-    return product_repo.get_by_user(current_user.id)
+    return product_repo.get_by_user(current_user.id, group_id=group_id)
+
+
+@app.patch("/products/{product_id}/group", response_model=schemas.Product)
+def assign_product_group(
+    product_id: int,
+    payload: schemas.ProductGroupAssign,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    product_repo = ProductRepository(db)
+    try:
+        updated = product_repo.set_group(product_id, current_user.id, payload.group_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not updated:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return updated
+
+
+@app.get("/groups/", response_model=List[schemas.ProductGroup])
+def get_groups(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    repo = ProductGroupRepository(db)
+    return repo.get_by_user(current_user.id)
+
+
+@app.post("/groups/", response_model=schemas.ProductGroup)
+def create_group(
+    group: schemas.ProductGroupCreate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    repo = ProductGroupRepository(db)
+    return repo.create(group, current_user.id)
+
+
+@app.delete("/groups/{group_id}")
+def delete_group(
+    group_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    repo = ProductGroupRepository(db)
+    if not repo.delete(group_id, current_user.id):
+        raise HTTPException(status_code=404, detail="Group not found")
+    return {"ok": True}
 @app.delete("/products/{product_id}")
 
 def delete_product(
