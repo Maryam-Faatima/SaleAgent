@@ -51,3 +51,4 @@ yarn-error.log
 .env.*
 *.env
 saleagent.db
+sale_agent.db

@@ -74,6 +74,14 @@ export default function ProductCard({ product, onDeleteSuccess }) {
   }
 
   const symbol = product.currency_symbol || "Rs";
+  const safeHref = (() => {
+    try {
+      const parsed = new URL(product.url);
+      return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : null;
+    } catch {
+      return null;
+    }
+  })();
 
   return (
     <div className={`product-card ${isTargetHit ? "target-hit" : ""}`}>
@@ -111,11 +119,11 @@ export default function ProductCard({ product, onDeleteSuccess }) {
         </h3>
 
         {/* URL link */}
-        {product.url && (
+        {safeHref && (
           <a
-            href={product.url}
+            href={safeHref}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="product-store-link"
           >
             <ExternalLink size={12} />

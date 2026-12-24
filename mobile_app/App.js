@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { SafeAreaView, StyleSheet, View, Text, ActivityIndicator, Alert, Platform } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { SafeAreaView, StyleSheet, View, Text, ActivityIndicator, Alert, Platform, AppState } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as SecureStore from "expo-secure-store";
 import * as Notifications from "expo-notifications";
@@ -9,7 +9,11 @@ import {
   fetchProducts,
   fetchCodes,
   fetchNotifications,
+  deleteProduct,
   deleteCode,
+  markNotificationsRead,
+  deleteNotification,
+  clearReadNotifications,
   registerPushToken,
 } from "./src/services/api";
 import { theme } from "./src/constants/theme";
@@ -88,6 +92,25 @@ export default function App() {
   // Bottom Sheets
   const [addProductVisible, setAddProductVisible] = useState(false);
   const [addCodeVisible, setAddCodeVisible] = useState(false);
+  const activeTabRef = useRef(activeTab);
+  const tokenRef = useRef(token);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+
+  const clearOsNotifications = async () => {
+    try {
+      await Notifications.dismissAllNotificationsAsync();
+      await Notifications.setBadgeCountAsync(0);
+    } catch (err) {
+      console.log("Failed to clear notification bar:", err?.message || err);
+    }
+  };
 
   // Check auth & onboarding state on boot
   useEffect(() => {
@@ -130,7 +153,7 @@ export default function App() {
     loadAppData();
   }, [token]);
 
-  // Register push tokens
+  // Register push tokens & clear tapped/seen notifications from the notification bar
   useEffect(() => {
     if (!token) return;
     (async () => {
@@ -145,6 +168,53 @@ export default function App() {
     })();
   }, [token]);
 
+  useEffect(() => {
+    const responseSub = Notifications.addNotificationResponseReceivedListener(async (response) => {
+      try {
+        const id = response?.notification?.request?.identifier;
+        if (id) {
+          await Notifications.dismissNotificationAsync(id);
+        }
+      } catch (err) {
+        console.log("Failed to dismiss tapped notification:", err?.message || err);
+      }
+      setActiveTab("notifications");
+      if (tokenRef.current) {
+        fetchNotifications(tokenRef.current)
+          .then((notifs) => setNotifications(notifs || []))
+          .catch(() => {});
+      }
+    });
+
+    const appStateSub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active" && activeTabRef.current === "notifications") {
+        clearOsNotifications();
+      }
+    });
+
+    return () => {
+      responseSub.remove();
+      appStateSub.remove();
+    };
+  }, []);
+
+  // When the user opens the Notifications tab, clear seen alerts from the OS notification bar
+  // and mark unread notifications as read on the backend.
+  const hasUnreadNotifications = notifications.some((n) => !n.is_read);
+  useEffect(() => {
+    if (!token || activeTab !== "notifications") return;
+    clearOsNotifications();
+    if (hasUnreadNotifications) {
+      markNotificationsRead(token)
+        .then(() => {
+          setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+        })
+        .catch((err) => {
+          console.log("Failed to mark notifications read:", err?.message || err);
+        });
+    }
+  }, [activeTab, token, hasUnreadNotifications]);
+
   const handleFinishOnboarding = async () => {
     await SecureStore.setItemAsync(ONBOARDING_KEY, "true");
     setHasCompletedOnboarding(true);
@@ -155,12 +225,40 @@ export default function App() {
     setToken(null);
   };
 
+  const handleDeleteProduct = async (productId) => {
+    try {
+      await deleteProduct(token, productId);
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+    } catch (err) {
+      Alert.alert("SalePop Error", "Failed to delete product. Please try again.");
+    }
+  };
+
   const handleDeleteCode = async (codeId) => {
     try {
       await deleteCode(token, codeId);
       setCodes((prev) => prev.filter((c) => c.id !== codeId));
     } catch (err) {
       Alert.alert("SalePop Error", "Failed to delete discount code.");
+    }
+  };
+
+  const handleDeleteNotification = async (notificationId) => {
+    try {
+      await deleteNotification(token, notificationId);
+      setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
+    } catch (err) {
+      Alert.alert("SalePop Error", "Failed to remove notification.");
+    }
+  };
+
+  const handleClearSeenNotifications = async () => {
+    try {
+      await clearReadNotifications(token);
+      setNotifications((prev) => prev.filter((n) => !n.is_read));
+      await clearOsNotifications();
+    } catch (err) {
+      Alert.alert("SalePop Error", "Failed to clear seen notifications.");
     }
   };
 
@@ -219,7 +317,7 @@ export default function App() {
             products={products}
             loading={loadingData}
             onRefresh={loadAppData}
-            onDeleteProduct={(id) => setProducts((prev) => prev.filter((p) => p.id !== id))}
+            onDeleteProduct={handleDeleteProduct}
             onOpenAddProduct={() => setAddProductVisible(true)}
           />
         )}
@@ -238,6 +336,8 @@ export default function App() {
             notifications={notifications}
             loading={loadingData}
             onRefresh={loadAppData}
+            onDeleteNotification={handleDeleteNotification}
+            onClearSeen={handleClearSeenNotifications}
           />
         )}
         {activeTab === "profile" && (
@@ -246,7 +346,11 @@ export default function App() {
       </View>
 
       {/* Bottom Tab Bar */}
-      <BottomTabBar activeTab={activeTab} onSelectTab={setActiveTab} />
+      <BottomTabBar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        unreadCount={notifications.filter((n) => !n.is_read).length}
+      />
 
       {/* Bottom Sheets */}
       <AddProductBottomSheet

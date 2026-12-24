@@ -65,6 +65,10 @@ export async function trackProduct(token, data) {
   );
 }
 
+export async function deleteProduct(token, id) {
+  return request(`/products/${id}`, { method: "DELETE" }, token);
+}
+
 export async function fetchCodes(token) {
   return request("/discount_codes/", {}, token);
 }
@@ -87,6 +91,22 @@ export async function deleteCode(token, id) {
 
 export async function fetchNotifications(token) {
   return request("/notifications/", {}, token);
+}
+
+export async function markNotificationsRead(token) {
+  return request("/notifications/mark-read", { method: "POST" }, token);
+}
+
+export async function markNotificationRead(token, id) {
+  return request(`/notifications/${id}/read`, { method: "PATCH" }, token);
+}
+
+export async function deleteNotification(token, id) {
+  return request(`/notifications/${id}`, { method: "DELETE" }, token);
+}
+
+export async function clearReadNotifications(token) {
+  return request("/notifications/read", { method: "DELETE" }, token);
 }
 
 export async function forgotPassword(email) {

@@ -60,7 +60,7 @@ export default function NotificationsPage() {
                     {item.title || "Price Drop Alert"}
                   </div>
                   <div className="notif-detail">
-                    {item.message || item.detail || "Price dropped to your target."}
+                    {item.body || item.message || item.detail || "Price dropped to your target."}
                   </div>
 
                   {item.price_change && (

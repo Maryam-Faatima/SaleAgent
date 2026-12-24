@@ -1,6 +1,8 @@
-from fastapi import FastAPI, Depends, HTTPException, BackgroundTasks
+import os
+from fastapi import FastAPI, Depends, HTTPException, BackgroundTasks, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -10,8 +12,27 @@ from repositories import UserRepository, ProductRepository, DiscountCodeReposito
 from scheduler import start_scheduler
 from contextlib import asynccontextmanager
 from auth import verify_password, create_access_token, get_current_user
+from security import SimpleRateLimiter
 
 models.Base.metadata.create_all(bind=engine)
+
+_auth_limiter = SimpleRateLimiter(max_requests=15, window_seconds=60)
+_reset_limiter = SimpleRateLimiter(max_requests=5, window_seconds=300)
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _enforce_rate_limit(limiter: SimpleRateLimiter, key: str):
+    if not limiter.allow(key):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please wait a moment and try again.",
+        )
 
 def _run_migrations():
     """Add new columns to existing tables without Alembic."""
@@ -37,75 +58,114 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="SaleAgent API", lifespan=lifespan)
 
+_default_origins = [
+    "https://sale-agent-chi.vercel.app",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+_env_origins = os.getenv("CORS_ORIGINS", "").strip()
+_allowed_origins = (
+    [o.strip() for o in _env_origins.split(",") if o.strip()]
+    if _env_origins
+    else _default_origins
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_allowed_origins,
+    allow_credentials="*" not in _allowed_origins,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    return response
+
+
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
+
+
 @app.post("/signup", response_model=schemas.UserResponse)
-def signup(user: schemas.UserCreate, db: Session = Depends(get_db)):
+def signup(request: Request, user: schemas.UserCreate, db: Session = Depends(get_db)):
+    _enforce_rate_limit(_auth_limiter, f"signup:{_client_ip(request)}")
     repo = UserRepository(db)
-    if repo.get_user_by_username(user.username):
-        raise HTTPException(status_code=400, detail="Username already registered")
-    return repo.create_user(user)
+    if repo.get_user_by_username(user.username) or repo.get_user_by_email(user.email):
+        raise HTTPException(status_code=400, detail="Username or email already registered")
+    try:
+        return repo.create_user(user)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Username or email already registered")
+
 
 @app.post("/login", response_model=schemas.Token)
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    _enforce_rate_limit(_auth_limiter, f"login:{_client_ip(request)}")
     repo = UserRepository(db)
     user = repo.get_user_by_username(form_data.username)
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=400, detail="Incorrect username or password")
-    
+
     access_token = create_access_token(data={"sub": user.username})
     return {"access_token": access_token, "token_type": "bearer"}
 
 
 @app.post("/forgot-password")
 def forgot_password(
-    request_data: schemas.PasswordResetRequest, 
+    request: Request,
+    request_data: schemas.PasswordResetRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
+    _enforce_rate_limit(_reset_limiter, f"forgot:{_client_ip(request)}")
     repo = UserRepository(db)
     user = repo.get_user_by_email(request_data.email)
     if user:
         from auth import create_password_reset_token
         from email_service import email_service
-        token = create_password_reset_token(user.email)
+        token = create_password_reset_token(user.email, user.hashed_password)
         background_tasks.add_task(email_service.send_password_reset_email, user.email, token)
     # Always return a generic success message to prevent user enumeration
     return {"message": "If this email is registered, a password reset link has been sent."}
 
 
 @app.post("/reset-password")
-def reset_password(request_data: schemas.PasswordResetConfirm, db: Session = Depends(get_db)):
-    from auth import verify_password_reset_token
+def reset_password(request: Request, request_data: schemas.PasswordResetConfirm, db: Session = Depends(get_db)):
+    _enforce_rate_limit(_reset_limiter, f"reset:{_client_ip(request)}")
+    from auth import verify_password_reset_token, verify_reset_token_for_user
     email = verify_password_reset_token(request_data.token)
     if not email:
         raise HTTPException(status_code=400, detail="Invalid or expired reset token")
-    
+
     repo = UserRepository(db)
     user = repo.get_user_by_email(email)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-        
+    if not user or not verify_reset_token_for_user(request_data.token, user.hashed_password):
+        raise HTTPException(status_code=400, detail="Invalid or expired reset token")
+
     repo.update_password(user.id, request_data.new_password)
     return {"message": "Password successfully updated"}
 
 
 @app.post("/products/", response_model=schemas.Product)
 async def track_product(
-    product: schemas.ProductCreate, 
-    db: Session = Depends(get_db), 
+    product: schemas.ProductCreate,
+    db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
     product_repo = ProductRepository(db)
-    return await product_repo.create_product(product, current_user.id)
+    try:
+        return await product_repo.create_product(product, current_user.id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/products/", response_model=List[schemas.Product])
 def get_products(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
@@ -166,3 +226,48 @@ def get_notifications(
 ):
     repo = NotificationRepository(db)
     return repo.get_for_user(current_user.id)
+
+
+@app.post("/notifications/mark-read")
+def mark_all_notifications_read(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    repo = NotificationRepository(db)
+    updated = repo.mark_all_read(current_user.id)
+    return {"ok": True, "updated": updated}
+
+
+@app.delete("/notifications/read")
+def delete_read_notifications(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    repo = NotificationRepository(db)
+    deleted = repo.delete_read(current_user.id)
+    return {"ok": True, "deleted": deleted}
+
+
+@app.patch("/notifications/{notification_id}/read", response_model=schemas.Notification)
+def mark_notification_read(
+    notification_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    repo = NotificationRepository(db)
+    notification = repo.mark_read(notification_id, current_user.id)
+    if not notification:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    return notification
+
+
+@app.delete("/notifications/{notification_id}")
+def delete_notification(
+    notification_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    repo = NotificationRepository(db)
+    if not repo.delete(notification_id, current_user.id):
+        raise HTTPException(status_code=404, detail="Notification not found")
+    return {"ok": True}

@@ -10,4 +10,6 @@ services:
         value: "1"
       - key: PLAYWRIGHT_BROWSERS_PATH
         value: "/opt/render/project/.playwright-browsers"
-    healthCheckPath: /
+      - key: SECRET_KEY
+        generateValue: true
+    healthCheckPath: /health

@@ -10,6 +10,15 @@ const getHeaders = () => {
   };
 };
 
+async function parseError(res, fallback) {
+  try {
+    const data = await res.json();
+    if (typeof data?.detail === "string") return data.detail;
+    if (Array.isArray(data?.detail) && data.detail[0]?.msg) return data.detail[0].msg;
+  } catch {}
+  return fallback;
+}
+
 export const api = {
   async login(username, password) {
     const formData = new URLSearchParams();
@@ -21,7 +30,7 @@ export const api = {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: formData
     });
-    if (!res.ok) throw new Error("Login failed");
+    if (!res.ok) throw new Error(await parseError(res, "Login failed"));
     const data = await res.json();
     localStorage.setItem("token", data.access_token);
     return data;
@@ -33,7 +42,7 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, email, password })
     });
-    if (!res.ok) throw new Error("Signup failed");
+    if (!res.ok) throw new Error(await parseError(res, "Signup failed"));
     return await this.login(username, password);
   },
 
@@ -57,6 +66,7 @@ export const api = {
       headers: getHeaders(),
       body: JSON.stringify(data)
     });
+    if (!res.ok) throw new Error(await parseError(res, "Could not track product"));
     return res.json();
   },
 
@@ -81,14 +91,16 @@ export const api = {
       headers: getHeaders(),
       body: JSON.stringify(data)
     });
+    if (!res.ok) throw new Error(await parseError(res, "Could not save discount code"));
     return res.json();
   },
 
   async deleteCode(id) {
-    await fetch(`${API_URL}/discount_codes/${id}`, { 
+    const res = await fetch(`${API_URL}/discount_codes/${id}`, {
       method: "DELETE",
       headers: getHeaders()
     });
+    if (!res.ok && res.status !== 204) throw new Error("Could not delete discount code");
   },
 
   async fetchNotifications() {

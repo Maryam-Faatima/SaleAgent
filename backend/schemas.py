@@ -1,14 +1,45 @@
-from pydantic import BaseModel
+import math
+import re
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional
 from datetime import datetime
+from security import is_valid_email, is_safe_http_url, MAX_URL_LENGTH
+
+USERNAME_RE = re.compile(r"^[A-Za-z0-9._-]{3,50}$")
+
 
 class ProductBase(BaseModel):
-    url: str
-    title: Optional[str] = None
+    url: str = Field(..., min_length=1, max_length=MAX_URL_LENGTH)
+    title: Optional[str] = Field(default=None, max_length=300)
     target_price: Optional[float] = None
 
+
 class ProductCreate(ProductBase):
-    pass
+    @field_validator("url")
+    @classmethod
+    def check_url(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not is_safe_http_url(cleaned):
+            raise ValueError("URL must be a valid http:// or https:// address.")
+        return cleaned
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned or None
+
+    @field_validator("target_price")
+    @classmethod
+    def check_target_price(cls, v: Optional[float]) -> Optional[float]:
+        if v is None:
+            return None
+        if not math.isfinite(v) or v <= 0 or v > 100_000_000:
+            raise ValueError("Target price must be a positive finite number.")
+        return v
+
 
 class Product(ProductBase):
     id: int
@@ -22,12 +53,31 @@ class Product(ProductBase):
     class Config:
         from_attributes = True
 
+
 class UserBase(BaseModel):
-    username: str
-    email: str
+    username: str = Field(..., min_length=3, max_length=50)
+    email: str = Field(..., min_length=3, max_length=254)
+
 
 class UserCreate(UserBase):
-    password: str
+    password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("username")
+    @classmethod
+    def check_username(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not USERNAME_RE.match(cleaned):
+            raise ValueError("Username must be 3-50 characters using letters, numbers, '.', '_', or '-'.")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, v: str) -> str:
+        cleaned = v.strip().lower()
+        if not is_valid_email(cleaned):
+            raise ValueError("Please provide a valid email address.")
+        return cleaned
+
 
 class UserResponse(UserBase):
     id: int
@@ -35,17 +85,34 @@ class UserResponse(UserBase):
     class Config:
         from_attributes = True
 
+
 class Token(BaseModel):
     access_token: str
     token_type: str
 
+
 class DiscountCodeBase(BaseModel):
-    brand: str
-    code: str
-    description: Optional[str] = None
+    brand: str = Field(..., min_length=1, max_length=100)
+    code: str = Field(..., min_length=1, max_length=64)
+    description: Optional[str] = Field(default=None, max_length=300)
+
 
 class DiscountCodeCreate(DiscountCodeBase):
-    pass
+    @field_validator("brand", "code")
+    @classmethod
+    def strip_required(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be blank.")
+        return cleaned
+
+    @field_validator("description")
+    @classmethod
+    def strip_optional(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        return v.strip() or None
+
 
 class DiscountCode(DiscountCodeBase):
     id: int
@@ -53,17 +120,27 @@ class DiscountCode(DiscountCodeBase):
     class Config:
         from_attributes = True
 
+
 class PasswordResetRequest(BaseModel):
-    email: str
+    email: str = Field(..., min_length=3, max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, v: str) -> str:
+        cleaned = v.strip().lower()
+        if not is_valid_email(cleaned):
+            raise ValueError("Please provide a valid email address.")
+        return cleaned
+
 
 class PasswordResetConfirm(BaseModel):
-    token: str
-    new_password: str
+    token: str = Field(..., min_length=1, max_length=2048)
+    new_password: str = Field(..., min_length=8, max_length=128)
 
 
 class PushTokenCreate(BaseModel):
-    token: str
-    platform: Optional[str] = None
+    token: str = Field(..., min_length=1, max_length=512)
+    platform: Optional[str] = Field(default=None, max_length=32)
 
 
 class PushTokenResponse(PushTokenCreate):

@@ -90,7 +90,7 @@ class DiscountCodeRepository:
         self.db = db
 
     def create(self, code_data: schemas.DiscountCodeCreate, user_id: int) -> models.DiscountCode:
-        db_code = models.DiscountCode(**code_data.dict(), user_id=user_id)
+        db_code = models.DiscountCode(**code_data.model_dump(), user_id=user_id)
         self.db.add(db_code)
         self.db.commit()
         self.db.refresh(db_code)
@@ -153,3 +153,58 @@ class NotificationRepository:
             .limit(limit)
             .all()
         )
+
+    def mark_read(self, notification_id: int, user_id: int) -> Optional[models.Notification]:
+        notification = (
+            self.db.query(models.Notification)
+            .filter(
+                models.Notification.id == notification_id,
+                models.Notification.user_id == user_id,
+            )
+            .first()
+        )
+        if not notification:
+            return None
+        notification.is_read = True
+        self.db.commit()
+        self.db.refresh(notification)
+        return notification
+
+    def mark_all_read(self, user_id: int) -> int:
+        updated = (
+            self.db.query(models.Notification)
+            .filter(
+                models.Notification.user_id == user_id,
+                models.Notification.is_read == False,
+            )
+            .update({models.Notification.is_read: True}, synchronize_session=False)
+        )
+        self.db.commit()
+        return updated
+
+    def delete(self, notification_id: int, user_id: int) -> bool:
+        notification = (
+            self.db.query(models.Notification)
+            .filter(
+                models.Notification.id == notification_id,
+                models.Notification.user_id == user_id,
+            )
+            .first()
+        )
+        if not notification:
+            return False
+        self.db.delete(notification)
+        self.db.commit()
+        return True
+
+    def delete_read(self, user_id: int) -> int:
+        deleted = (
+            self.db.query(models.Notification)
+            .filter(
+                models.Notification.user_id == user_id,
+                models.Notification.is_read == True,
+            )
+            .delete(synchronize_session=False)
+        )
+        self.db.commit()
+        return deleted

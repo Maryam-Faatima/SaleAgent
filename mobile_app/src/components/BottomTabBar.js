@@ -3,12 +3,12 @@ import { View, Text, StyleSheet, Pressable, SafeAreaView, Platform } from 'react
 import { theme } from '../constants/theme';
 import { LayoutDashboard, Package, Tag, Bell, User } from 'lucide-react-native';
 
-export function BottomTabBar({ activeTab, onSelectTab }) {
+export function BottomTabBar({ activeTab, onSelectTab, unreadCount = 0 }) {
   const tabs = [
     { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
     { id: 'products', label: 'Products', icon: Package },
     { id: 'codes', label: 'Codes', icon: Tag },
-    { id: 'notifications', label: 'Alerts', icon: Bell },
+    { id: 'notifications', label: 'Alerts', icon: Bell, badge: unreadCount },
     { id: 'profile', label: 'Profile', icon: User },
   ];
 
@@ -29,6 +29,13 @@ export function BottomTabBar({ activeTab, onSelectTab }) {
                   size={20}
                   color={isActive ? theme.colors.purpleDeep : theme.colors.textSecondary}
                 />
+                {tab.badge > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>
+                      {tab.badge > 99 ? '99+' : tab.badge}
+                    </Text>
+                  </View>
+                )}
               </View>
               <Text
                 style={[
@@ -67,6 +74,24 @@ const styles = StyleSheet.create({
   iconWrap: {
     padding: 4,
     borderRadius: 12,
+    position: 'relative',
+  },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: theme.colors.roseDustyDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  badgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '800',
   },
   iconWrapActive: {
     backgroundColor: theme.colors.bgSurfaceAlt,

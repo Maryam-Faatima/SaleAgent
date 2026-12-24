@@ -65,9 +65,19 @@ export default function ProductManager() {
                         <div className="progress-fill" style={{ width: `${progress}%` }} />
                       </div>
                     )}
-                    <a href={p.url} target="_blank" rel="noreferrer" className="text-link" style={{ display: "inline-block", marginTop: "0.75rem" }}>
-                      Open Product Link →
-                    </a>
+                    {(() => {
+                      try {
+                        const parsed = new URL(p.url);
+                        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+                          return (
+                            <a href={parsed.href} target="_blank" rel="noopener noreferrer" className="text-link" style={{ display: "inline-block", marginTop: "0.75rem" }}>
+                              Open Product Link →
+                            </a>
+                          );
+                        }
+                      } catch {}
+                      return null;
+                    })()}
                   </div>
                   <div className="price-tag" style={{ color: priceColor }}>
                     {p.currency_symbol || "Rs"}{p.current_price || "..."}

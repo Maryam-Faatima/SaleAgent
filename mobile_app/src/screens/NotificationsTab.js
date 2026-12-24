@@ -1,17 +1,26 @@
 import React from 'react';
-import { View, Text, StyleSheet, FlatList, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, RefreshControl, Pressable } from 'react-native';
 import { theme } from '../constants/theme';
-import { Bell, TrendingDown } from 'lucide-react-native';
+import { Bell, TrendingDown, Trash2 } from 'lucide-react-native';
 import { SkeletonLoader } from '../components/SkeletonLoader';
 import { EmptyState } from '../components/EmptyState';
 
-export function NotificationsTab({ notifications, loading, onRefresh }) {
+export function NotificationsTab({ notifications, loading, onRefresh, onDeleteNotification, onClearSeen }) {
+  const hasSeen = notifications.some((n) => n.is_read);
+
   return (
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>Notifications</Text>
-        <Text style={styles.subtitle}>Alerts and price drop activity</Text>
+        <View style={styles.headerText}>
+          <Text style={styles.title}>Notifications</Text>
+          <Text style={styles.subtitle}>Alerts and price drop activity</Text>
+        </View>
+        {hasSeen && onClearSeen && (
+          <Pressable style={styles.clearBtn} onPress={onClearSeen}>
+            <Text style={styles.clearBtnText}>Clear seen</Text>
+          </Pressable>
+        )}
       </View>
 
       {/* Main List */}
@@ -34,17 +43,31 @@ export function NotificationsTab({ notifications, loading, onRefresh }) {
           data={notifications}
           keyExtractor={(item) => String(item.id)}
           renderItem={({ item }) => (
-            <View style={styles.itemCard}>
+            <View style={[styles.itemCard, !item.is_read && styles.itemCardUnread]}>
               <View style={styles.iconCircle}>
                 <TrendingDown size={18} color={theme.colors.successMint} />
               </View>
               <View style={styles.itemBody}>
-                <Text style={styles.itemTitle}>{item.title || 'Price Drop Alert'}</Text>
+                <View style={styles.titleRow}>
+                  <Text style={styles.itemTitle} numberOfLines={1}>
+                    {item.title || 'Price Drop Alert'}
+                  </Text>
+                  {!item.is_read && <View style={styles.unreadDot} />}
+                </View>
                 <Text style={styles.itemDesc}>{item.body || item.message || item.detail}</Text>
                 <Text style={styles.itemDate}>
                   {item.created_at ? new Date(item.created_at).toLocaleDateString() : 'Just now'}
                 </Text>
               </View>
+              {onDeleteNotification && (
+                <Pressable
+                  style={styles.dismissBtn}
+                  onPress={() => onDeleteNotification(item.id)}
+                  hitSlop={8}
+                >
+                  <Trash2 size={15} color={theme.colors.textSecondary} />
+                </Pressable>
+              )}
             </View>
           )}
           contentContainerStyle={styles.listContent}
@@ -71,6 +94,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  headerText: {
+    flex: 1,
+  },
+  clearBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.bgSurfaceAlt,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSubtle,
+  },
+  clearBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: theme.colors.purpleDeep,
   },
   title: {
     fontSize: 24,
@@ -104,6 +147,25 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 12,
     ...theme.shadows.card,
+  },
+  itemCardUnread: {
+    borderColor: theme.colors.roseDusty,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: theme.colors.roseDustyDark,
+  },
+  dismissBtn: {
+    padding: 4,
+    marginLeft: 2,
   },
   iconCircle: {
     width: 36,

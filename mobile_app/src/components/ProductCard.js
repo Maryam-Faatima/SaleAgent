@@ -6,6 +6,18 @@ import { ShoppingBag, CheckCircle, ExternalLink, Trash2 } from 'lucide-react-nat
 export function ProductCard({ product, onDelete }) {
   const [imgError, setImgError] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await onDelete(product.id);
+    } finally {
+      setDeleting(false);
+      setConfirming(false);
+    }
+  };
 
   const imageUrl = !imgError ? (product.image_url || null) : null;
   const originalPrice = product.initial_price || product.original_price || null;
@@ -33,6 +45,16 @@ export function ProductCard({ product, onDelete }) {
     }
   };
 
+  const getSafeHttpUrl = (urlStr) => {
+    try {
+      const parsed = new URL(urlStr);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const safeProductUrl = getSafeHttpUrl(product.url);
   const symbol = product.currency_symbol || 'Rs';
 
   return (
@@ -67,10 +89,10 @@ export function ProductCard({ product, onDelete }) {
           {product.title || 'Untitled Product'}
         </Text>
 
-        {product.url && (
-          <Pressable style={styles.storeLink} onPress={() => Linking.openURL(product.url)}>
+        {safeProductUrl && (
+          <Pressable style={styles.storeLink} onPress={() => Linking.openURL(safeProductUrl)}>
             <ExternalLink size={12} color={theme.colors.mauve} />
-            <Text style={styles.storeLinkText}>{getDomain(product.url)}</Text>
+            <Text style={styles.storeLinkText}>{getDomain(safeProductUrl)}</Text>
           </Pressable>
         )}
 
@@ -125,10 +147,14 @@ export function ProductCard({ product, onDelete }) {
           {confirming ? (
             <View style={styles.confirmRow}>
               <Text style={styles.confirmText}>Remove?</Text>
-              <Pressable style={styles.btnDanger} onPress={() => onDelete(product.id)}>
-                <Text style={styles.btnDangerText}>Yes</Text>
+              <Pressable
+                style={[styles.btnDanger, deleting && { opacity: 0.6 }]}
+                onPress={handleConfirmDelete}
+                disabled={deleting}
+              >
+                <Text style={styles.btnDangerText}>{deleting ? 'Removing…' : 'Yes'}</Text>
               </Pressable>
-              <Pressable style={styles.btnCancel} onPress={() => setConfirming(false)}>
+              <Pressable style={styles.btnCancel} onPress={() => setConfirming(false)} disabled={deleting}>
                 <Text style={styles.btnCancelText}>No</Text>
               </Pressable>
             </View>

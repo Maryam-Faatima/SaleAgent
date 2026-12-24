@@ -26,6 +26,8 @@ export default function Auth({ initialView = "login", onLogin, onBack }) {
       if (token) {
         setResetToken(token);
         setView("reset");
+        // Remove sensitive reset token from address bar & browser history
+        window.history.replaceState({}, "", window.location.pathname);
       }
     }
   }, []);
